@@ -21,12 +21,13 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * A conversation, or a new one.
  *
- * The polling that recovers a dropped answer lives in the ViewModel's scope, so leaving the screen
- * ends it. Nothing is lost by that: the hub finishes the turn whether or not the phone is
- * listening, and reopening the conversation fetches whatever landed.
+ * An answer left waiting — the stream dropped, or past a minute and still working — keeps being
+ * asked for while the chat is on screen, so it lands when the hub finishes it. Leaving the screen
+ * (locking the phone, another app, another page on top) stops the asking; nothing is lost by that,
+ * since the hub finishes the turn whether or not the phone is listening.
  *
- * Coming back to the app — unlocking the phone, most often — asks for the rest of any answer that
- * was left waiting, so it carries on from the last word rather than waiting out a retry.
+ * Coming back — unlocking the phone, most often — asks for the rest of any answer that was left
+ * waiting, so it carries on from the last word rather than waiting out a retry.
  *
  * Locked, a chat with everything in it secret shows the locked screen; one with anything ordinary
  * shows that, each secret part folded into a band. The PIN pad is never drawn here: Unlock, or a
@@ -69,7 +70,7 @@ fun ConversationScreen(
     }
     LifecycleResumeEffect(viewModel) {
         viewModel.onForeground()
-        onPauseOrDispose {}
+        onPauseOrDispose { viewModel.onBackground() }
     }
     // The ways out of the chat, each a tap the ViewModel turned into navigation.
     ObserveEvents(viewModel.events) { event ->

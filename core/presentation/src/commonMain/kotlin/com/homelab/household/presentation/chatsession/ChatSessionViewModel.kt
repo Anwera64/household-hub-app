@@ -43,6 +43,7 @@ import com.homelab.household.presentation.memories.localEventTime
 import com.homelab.household.presentation.memories.localTime
 import com.homelab.household.presentation.memories.memoryAge
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -232,6 +233,9 @@ class ChatSessionViewModel(
     private var followingUserMessageId: String? = null
 
     private var opened = false
+
+    /** Off the screen: a turn left waiting stops asking until the app comes back. */
+    private var backgrounded = false
 
     /**
      * Opens a conversation, or prepares one that does not exist yet.
@@ -591,9 +595,11 @@ class ChatSessionViewModel(
      * on screen stay, and the answer carries on after them.
      */
     fun onForeground() {
+        // Cleared first: the follow below starts by saying it is reconnecting, which would stop it
+        // at once if the app still counted as away.
+        backgrounded = false
         val currentSession = _uiState.value.session ?: return
-        val turnState = _uiState.value.turnState
-        if (turnState != TurnState.Reconnecting && turnState != TurnState.StillWorking) return
+        if (!_uiState.value.turnState.isWaiting()) return
 
         follow(
             turn =
@@ -606,6 +612,22 @@ class ChatSessionViewModel(
             resuming = true,
         )
     }
+
+    /**
+     * The app has left the screen — locked, or another app in front.
+     *
+     * A turn left waiting (reconnecting, or still working) keeps asking the hub every 30 s while
+     * the chat is open, so the answer lands without leaving it. Away from the screen nobody is
+     * reading, so it stops asking and keeps the state; [onForeground] asks again at once. A turn
+     * still streaming is left alone: the live stream costs nothing, and if it drops while the app
+     * is away, [follow] stops it then.
+     */
+    fun onBackground() {
+        backgrounded = true
+        if (_uiState.value.turnState.isWaiting()) followJob?.cancel()
+    }
+
+    private fun TurnState.isWaiting() = this == TurnState.Reconnecting || this == TurnState.StillWorking
 
     /**
      * Asks for the answer again after the model failed to produce one.
@@ -822,10 +844,13 @@ class ChatSessionViewModel(
                             // The stream is gone but the hub has not finished; the words so far stay.
                             is ChatStreamEvent.Reconnecting -> {
                                 _uiState.update { it.copy(turnState = TurnState.Reconnecting) }
+                                // Dropped while the app is away: stop asking until it comes back.
+                                if (backgrounded) this@launch.cancel()
                             }
 
                             is ChatStreamEvent.StillWorking -> {
                                 _uiState.update { it.copy(turnState = TurnState.StillWorking) }
+                                if (backgrounded) this@launch.cancel()
                             }
 
                             is ChatStreamEvent.TurnFailed -> {
