@@ -27,8 +27,7 @@ import com.homelab.household.app.resources.looked_over_title
 import com.homelab.household.app.resources.looked_over_to_check
 import com.homelab.household.app.resources.memories_remove
 import com.homelab.household.app.testing.StillTheme
-import com.homelab.household.domain.model.HeldFactAnswer
-import com.homelab.household.domain.model.ProposalAnswer
+import com.homelab.household.presentation.memories.LookedOverAction
 import com.homelab.household.presentation.memories.LookedOverUiState
 import org.jetbrains.compose.resources.getString
 import kotlin.test.assertEquals
@@ -112,28 +111,19 @@ suspend fun ComposeUiTest.onLookedOverSheet(block: suspend LookedOverSheetRobot.
     LookedOverSheetRobot(this).block()
 }
 
-/** The sheet's insides drawn from [state] alone, with only the callbacks a test cares about. */
+/** The sheet's insides drawn from [state] alone, every action it sends handed to [onAction]. */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.lookedOverSheetContent(
     state: LookedOverUiState,
-    onAnswer: (String, ProposalAnswer) -> Unit = { _, _ -> },
-    onRemove: (String) -> Unit = {},
-    onHeldAnswer: (String, HeldFactAnswer) -> Unit = { _, _ -> },
-    onAllMemories: () -> Unit = {},
+    onAction: (LookedOverAction) -> Unit = {},
     height: Dp = Dp.Unspecified,
 ) {
     setContent {
         StillTheme {
             LookedOverSheetContent(
                 state = state,
-                onAnswer = onAnswer,
-                onUndo = {},
-                onRemove = onRemove,
-                onRestore = {},
-                onRetry = {},
-                onAllMemories = onAllMemories,
+                onAction = onAction,
                 modifier = if (height == Dp.Unspecified) Modifier else Modifier.height(height),
-                onHeldAnswer = onHeldAnswer,
             )
         }
     }

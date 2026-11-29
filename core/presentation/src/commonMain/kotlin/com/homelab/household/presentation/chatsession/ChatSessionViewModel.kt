@@ -43,6 +43,7 @@ import com.homelab.household.presentation.memories.localEventTime
 import com.homelab.household.presentation.memories.localTime
 import com.homelab.household.presentation.memories.memoryAge
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
@@ -100,6 +102,54 @@ class ChatSessionViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatSessionUiState())
     val uiState: StateFlow<ChatSessionUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<ChatSessionEvent>(Channel.BUFFERED)
+
+    /** The ways out of the chat, once each. */
+    val events: Flow<ChatSessionEvent> = _events.receiveAsFlow()
+
+    /** Everything the member does on the screen. */
+    fun onAction(action: ChatSessionAction) {
+        when (action) {
+            is ChatSessionAction.ComposerTextChanged -> composerTextChanged(action.text)
+            is ChatSessionAction.Send -> sendMessage(action.text)
+            is ChatSessionAction.Retry -> sendMessage(action.text)
+            is ChatSessionAction.AskAgain -> sendMessage(action.question)
+            ChatSessionAction.TryAgain -> regenerate()
+            ChatSessionAction.Back -> leave(ChatSessionEvent.Back)
+            is ChatSessionAction.SelectAgent -> selectAgent(action.agentId)
+            ChatSessionAction.RetryAgents -> retryAgents()
+            is ChatSessionAction.Decide -> decide(action.toolCallId, action.approved, action.edited)
+            is ChatSessionAction.ApproveAutomatically -> approveAutomatically(action.toolCallId, action.edited)
+            ChatSessionAction.UndoAutomatic -> undoAutomatic()
+            ChatSessionAction.ConnectCalendar -> leave(ChatSessionEvent.ConnectCalendar)
+            ChatSessionAction.OpenLookedOver -> _uiState.update { it.copy(lookingOver = true) }
+            ChatSessionAction.CloseLookedOver -> closeLookedOver()
+            ChatSessionAction.AllMemories -> allMemories()
+            ChatSessionAction.TurnOnSecret -> toggleSecret(true)
+            ChatSessionAction.TurnOffSecret -> secretPillTapped()
+            ChatSessionAction.KeepSecret -> keepSecret()
+            is ChatSessionAction.ConfirmSecretOff -> turnOffSecret(action.dontAskAgain)
+            ChatSessionAction.AcceptSecretOffer -> acceptSecretOffer()
+            ChatSessionAction.DeclineSecretOffer -> declineSecretOffer()
+            ChatSessionAction.Unlock -> leave(ChatSessionEvent.UnlockSecretChats(thenSend = false))
+        }
+    }
+
+    private fun leave(event: ChatSessionEvent) {
+        _events.trySend(event)
+    }
+
+    /** The look-over sheet closed: answers made in it change the quiet line, so it is recounted. */
+    private fun closeLookedOver() {
+        _uiState.update { it.copy(lookingOver = false) }
+        refreshLookedOver()
+    }
+
+    private fun allMemories() {
+        _uiState.update { it.copy(lookingOver = false) }
+        leave(ChatSessionEvent.AllMemories)
+    }
 
     /** The chat this screen was opened on, kept for when it is locked and has no session to read. */
     private var openedSessionId: String? = null
@@ -263,7 +313,7 @@ class ChatSessionViewModel(
      * Starts the new chat with another agent. Ignored once the chat exists: a conversation keeps
      * the agent it was started with (design notes §4).
      */
-    fun selectAgent(agentId: String) {
+    private fun selectAgent(agentId: String) {
         _uiState.update { state ->
             val choice = state.agents.firstOrNull { it.id == agentId }
             if (!state.canChangeAgent || choice == null) {
@@ -280,7 +330,7 @@ class ChatSessionViewModel(
     }
 
     /** Asks for the list again after it failed. Whatever is chosen stays chosen. */
-    fun retryAgents() {
+    private fun retryAgents() {
         viewModelScope.launch {
             val listed = runCatchingSafe { listAgentsUseCase() }.getOrNull() ?: return@launch
             val choices = choicesFor(listed)
@@ -309,7 +359,7 @@ class ChatSessionViewModel(
         shownBefore = true
     }
 
-    fun refreshLookedOver() {
+    private fun refreshLookedOver() {
         val sessionId = _uiState.value.session?.id ?: return
         viewModelScope.launch {
             runCatchingSafe { getSessionUseCase(sessionId) }.onSuccess { (fresh, _) ->
@@ -323,17 +373,19 @@ class ChatSessionViewModel(
         }
     }
 
-    /** When a stored memory on a card was noted, in the phone's own days, as the memory page says it. */
-    @OptIn(ExperimentalTime::class)
-    fun memoryAge(at: Instant): MemoryAge {
-        val now = clock.now()
-        return memoryAge(at, now, deviceTimeZone.offsetSecondsAt(now))
-    }
+    /** The times a Remember or Forget card says, on the phone's own clock. */
+    val cardTimes: CardTimes =
+        object : CardTimes {
+            @OptIn(ExperimentalTime::class)
+            override fun memoryAge(at: Instant): MemoryAge {
+                val now = clock.now()
+                return memoryAge(at, now, deviceTimeZone.offsetSecondsAt(now))
+            }
 
-    /** The time a card's event memory adds to its title, on the phone's own clock (memory spec §7). */
-    @OptIn(ExperimentalTime::class)
-    fun eventTime(event: EventTime): LocalEventTime =
-        localEventTime(event.startsAt, deviceTimeZone.offsetSecondsAt(event.startsAt), event.allDay)
+            @OptIn(ExperimentalTime::class)
+            override fun eventTime(event: EventTime): LocalEventTime =
+                localEventTime(event.startsAt, deviceTimeZone.offsetSecondsAt(event.startsAt), event.allDay)
+        }
 
     @OptIn(ExperimentalTime::class)
     private fun lookedOverAt(session: ConversationSession): LocalTime? =
@@ -387,12 +439,12 @@ class ChatSessionViewModel(
         }
     }
 
-    fun composerTextChanged(text: String) {
+    private fun composerTextChanged(text: String) {
         onMemberInput()
         _uiState.update { it.copy(composerText = text) }
     }
 
-    fun sendMessage(content: String) {
+    private fun sendMessage(content: String) {
         onMemberInput()
         if (!_uiState.value.canSend) return
 
@@ -538,7 +590,7 @@ class ChatSessionViewModel(
      * The question is already on the hub and stays where it is; only the answer is asked for
      * again, which is exactly what the screen promises.
      */
-    fun regenerate() {
+    private fun regenerate() {
         val currentSession = _uiState.value.session ?: return
         if (_uiState.value.turnState != TurnState.Failed) return
 
@@ -781,7 +833,7 @@ class ChatSessionViewModel(
      * as a live turn would. While other cards of its step still wait the hub only records this one
      * and the turn pauses again; after the last it carries on to its end, as the same message.
      */
-    fun decide(
+    private fun decide(
         toolCallId: String,
         approved: Boolean,
         edited: ProposalDetails? = null,
@@ -826,7 +878,7 @@ class ChatSessionViewModel(
      * without a card. If the setting can't be saved, this card is still approved; the next one asks.
      * [edited] is what the member changed on the card, sent as [decide] sends it.
      */
-    fun approveAutomatically(
+    private fun approveAutomatically(
         toolCallId: String,
         edited: ProposalDetails? = null,
     ) {
@@ -844,7 +896,7 @@ class ChatSessionViewModel(
     }
 
     /** Undo on "Adding events is now automatic": the next one asks again. */
-    fun undoAutomatic() {
+    private fun undoAutomatic() {
         val made = _uiState.value.madeAutomatic ?: return
         viewModelScope.launch {
             runCatchingSafe { setToolApprovalUseCase(made.tool, made.action, automatic = false) }
@@ -893,7 +945,7 @@ class ChatSessionViewModel(
     }
 
     /** The ON pill: Secret Mode turns off after the sheet, or at once for a member who said not to ask. */
-    fun secretPillTapped() {
+    private fun secretPillTapped() {
         // The chat is being made with the setting of the first tap.
         if (_uiState.value.isStartingChat) return
         // Nothing has been said in a new chat yet, so there is nothing to ask about.
@@ -912,18 +964,18 @@ class ChatSessionViewModel(
     }
 
     /** "Keep secret" on the sheet, or the sheet dismissed: nothing changes. */
-    fun keepSecret() {
+    private fun keepSecret() {
         _uiState.update { it.copy(askingToTurnOffSecret = false) }
     }
 
     /** "Turn off" on the sheet, with its "Don't ask again" box. */
-    fun turnOffSecret(dontAskAgain: Boolean) {
+    private fun turnOffSecret(dontAskAgain: Boolean) {
         _uiState.update { it.copy(askingToTurnOffSecret = false) }
         if (dontAskAgain) viewModelScope.launch { runCatchingSafe { stopAskingBeforeSecretOff() } }
         toggleSecret(false)
     }
 
-    fun toggleSecret(isSecret: Boolean) {
+    private fun toggleSecret(isSecret: Boolean) {
         // The chat is being made with the setting of the first tap.
         if (_uiState.value.isStartingChat) return
         val currentSession = _uiState.value.session
@@ -960,7 +1012,7 @@ class ChatSessionViewModel(
     }
 
     /** "Make it secret" on the offer card: the same as the OFF pill, from after the answer. */
-    fun acceptSecretOffer() {
+    private fun acceptSecretOffer() {
         onMemberInput()
         toggleSecret(true)
     }
@@ -970,7 +1022,7 @@ class ChatSessionViewModel(
      * offering in this chat, and the offer comes back only on the next message it judges private.
      * A failed decline costs no more than the agent offering again, so it isn't put to the member.
      */
-    fun declineSecretOffer() {
+    private fun declineSecretOffer() {
         onMemberInput()
         val currentSession = _uiState.value.session ?: return
         _uiState.update { it.copy(secretOffer = null) }

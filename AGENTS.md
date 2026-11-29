@@ -30,6 +30,12 @@ Dependencies point inward: `presentation -> domain <- data`.
 - Boundary tests enforce these rules on every test run and in the pre-commit hook. A new rule gets a test.
 - **Client (Kotlin Multiplatform):** Gradle modules `:core:domain`, `:core:data` and `:core:presentation`, each with its own Koin module, assembled by the app. Boundaries are tested in `shared/src/jvmTest/.../architecture/`.
 
+## Screen actions
+- A screen's `Content` takes its state and one `onAction`. What the person does is a sealed `XxxAction` named like the UiState (`ChatSessionAction` beside `ChatSessionUiState`), and the ViewModel handles every case in `onAction(action)`, navigation included.
+- Leaving the screen goes through a one-shot `XxxEvent`: the ViewModel sends it, and the Screen collects it with `ObserveEvents` and calls the navigation callback it got from the nav graph.
+- Components inside a screen take the screen's `onAction`, not an action type of their own. Slots (`@Composable` lambdas) aren't actions.
+- `ScreenActionTest` checks every `*Content` under `screens/`. Its exemption list names the screens that haven't moved yet: each screen's issue takes its own entries out, and nothing is added. Run it with `:shared:jvmTest --rerun-tasks`, since Gradle can skip the source scans after edits made only outside `shared`.
+
 ## Sub-Agent Rule: Keep Token Cost Down
 - **Delegate what doesn't need the main model's judgement:** **Sonnet** for simple, well-specified tasks, **Haiku** for the most basic ones (lookups, boilerplate, doc checkboxes).
 - **The main agent keeps design decisions** and reviews every delegated diff before it is committed.

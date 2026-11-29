@@ -5,6 +5,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.homelab.household.domain.model.HeldFactAnswer
 import com.homelab.household.domain.model.ProposalAnswer
+import com.homelab.household.presentation.memories.LookedOverAction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,17 +31,10 @@ class LookedOverSheetTest {
         }
 
     @Test
-    fun `GIVEN the sheet WHEN Use new X and All memories are tapped THEN each reaches its callback`() =
+    fun `GIVEN the sheet WHEN Use new X and All memories are tapped THEN each is sent`() =
         runComposeUiTest {
-            val answers = mutableListOf<Pair<String, ProposalAnswer>>()
-            val removed = mutableListOf<String>()
-            var allMemories = 0
-            lookedOverSheetContent(
-                sheet,
-                onAnswer = { id, answer -> answers += id to answer },
-                onRemove = { removed += it },
-                onAllMemories = { allMemories++ },
-            )
+            val actions = mutableListOf<LookedOverAction>()
+            lookedOverSheetContent(sheet, onAction = { actions += it })
 
             onLookedOverSheet {
                 usesNew()
@@ -48,9 +42,14 @@ class LookedOverSheetTest {
                 opensAllMemories()
             }
 
-            assertEquals(listOf("c1" to ProposalAnswer.UseNew), answers)
-            assertEquals(listOf("r1"), removed)
-            assertEquals(1, allMemories)
+            assertEquals(
+                listOf(
+                    LookedOverAction.Answer("c1", ProposalAnswer.UseNew),
+                    LookedOverAction.Remove("r1"),
+                    LookedOverAction.AllMemories,
+                ),
+                actions,
+            )
         }
 
     private val withHeld = LookedOverUiStateProvider().values.first { it.held.isNotEmpty() }
@@ -70,25 +69,25 @@ class LookedOverSheetTest {
         }
 
     @Test
-    fun `GIVEN a fact not saved yet in the sheet WHEN Save is tapped THEN it reaches its callback`() =
+    fun `GIVEN a fact not saved yet in the sheet WHEN Save is tapped THEN it is sent`() =
         runComposeUiTest {
-            val answers = mutableListOf<Pair<String, HeldFactAnswer>>()
-            lookedOverSheetContent(withHeld, onHeldAnswer = { id, answer -> answers += id to answer })
+            val actions = mutableListOf<LookedOverAction>()
+            lookedOverSheetContent(withHeld, onAction = { actions += it })
 
             onLookedOverSheet { saves() }
 
-            assertEquals(listOf("h1" to HeldFactAnswer.Save), answers)
+            assertEquals(listOf<LookedOverAction>(LookedOverAction.HeldAnswer("h1", HeldFactAnswer.Save)), actions)
         }
 
     @Test
-    fun `GIVEN a fact not saved yet in the sheet WHEN Don't save is tapped THEN it reaches its callback`() =
+    fun `GIVEN a fact not saved yet in the sheet WHEN Don't save is tapped THEN it is sent`() =
         runComposeUiTest {
-            val answers = mutableListOf<Pair<String, HeldFactAnswer>>()
-            lookedOverSheetContent(withHeld, onHeldAnswer = { id, answer -> answers += id to answer })
+            val actions = mutableListOf<LookedOverAction>()
+            lookedOverSheetContent(withHeld, onAction = { actions += it })
 
             onLookedOverSheet { doesNotSave() }
 
-            assertEquals(listOf("h1" to HeldFactAnswer.DontSave), answers)
+            assertEquals(listOf<LookedOverAction>(LookedOverAction.HeldAnswer("h1", HeldFactAnswer.DontSave)), actions)
         }
 
     @Test

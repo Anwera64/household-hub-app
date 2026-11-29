@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.memories
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.HeldFactGoneException
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.HeldFactAnswer
@@ -130,10 +131,25 @@ class LookedOverViewModelTest {
             assertEquals(MemoriesStatus.Unreachable, viewModel.uiState.value.status)
 
             everySuspend { getLookedOver("chat-1") } returns sheet
-            viewModel.retry()
+            viewModel.onAction(LookedOverAction.Retry)
             advanceUntilIdle()
 
             assertEquals(MemoriesStatus.Ready, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN the sheet open WHEN the member asks for all memories THEN the sheet is told to open them`() =
+        runTest(testDispatcher) {
+            everySuspend { getLookedOver("chat-1") } returns sheet
+            val viewModel = viewModel()
+            viewModel.open("chat-1")
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(LookedOverAction.AllMemories)
+
+                assertEquals(LookedOverEvent.AllMemories, awaitItem())
+            }
         }
 
     @Test
@@ -146,12 +162,12 @@ class LookedOverViewModelTest {
             viewModel.open("chat-1")
             advanceUntilIdle()
 
-            viewModel.onAnswer("p-sam", ProposalAnswer.UseNew)
+            viewModel.onAction(LookedOverAction.Answer("p-sam", ProposalAnswer.UseNew))
             advanceUntilIdle()
             assertEquals(ChangeStatus.Done(ProposalAnswer.UseNew), viewModel.uiState.value.toCheck.single().status)
             assertEquals(0, viewModel.uiState.value.openCount)
 
-            viewModel.onUndo("p-sam")
+            viewModel.onAction(LookedOverAction.Undo("p-sam"))
             advanceUntilIdle()
             assertEquals(ChangeStatus.Open(), viewModel.uiState.value.toCheck.single().status)
             verifySuspend(VerifyMode.exactly(1)) { undoAnswer("p-sam") }
@@ -167,12 +183,12 @@ class LookedOverViewModelTest {
             viewModel.open("chat-1")
             advanceUntilIdle()
 
-            viewModel.onRemove("dairy")
+            viewModel.onAction(LookedOverAction.Remove("dairy"))
             advanceUntilIdle()
             assertTrue(viewModel.uiState.value.remembered.single().removed)
             assertEquals(0, viewModel.uiState.value.rememberedCount)
 
-            viewModel.onRestore("dairy")
+            viewModel.onAction(LookedOverAction.Restore("dairy"))
             advanceUntilIdle()
             assertEquals(false, viewModel.uiState.value.remembered.single().removed)
             verifySuspend(VerifyMode.exactly(1)) { removeMemory("dairy") }
@@ -188,7 +204,7 @@ class LookedOverViewModelTest {
             viewModel.open("chat-1")
             advanceUntilIdle()
 
-            viewModel.onRemove("dairy")
+            viewModel.onAction(LookedOverAction.Remove("dairy"))
             advanceUntilIdle()
 
             assertEquals(false, viewModel.uiState.value.remembered.single().removed)
@@ -223,7 +239,7 @@ class LookedOverViewModelTest {
             viewModel.open("chat-1")
             advanceUntilIdle()
 
-            viewModel.onHeldAnswer("h-shop", HeldFactAnswer.DontSave)
+            viewModel.onAction(LookedOverAction.HeldAnswer("h-shop", HeldFactAnswer.DontSave))
             advanceUntilIdle()
 
             assertEquals(HeldStatus.Done(HeldFactAnswer.DontSave), viewModel.uiState.value.heldRow("h-shop").status)
@@ -239,10 +255,10 @@ class LookedOverViewModelTest {
             val viewModel = viewModel()
             viewModel.open("chat-1")
             advanceUntilIdle()
-            viewModel.onHeldAnswer("h-shop", HeldFactAnswer.Save)
+            viewModel.onAction(LookedOverAction.HeldAnswer("h-shop", HeldFactAnswer.Save))
             advanceUntilIdle()
 
-            viewModel.onHeldUndo("h-shop")
+            viewModel.onAction(LookedOverAction.HeldUndo("h-shop"))
             advanceUntilIdle()
 
             assertEquals(HeldStatus.Open(), viewModel.uiState.value.heldRow("h-shop").status)
@@ -261,7 +277,7 @@ class LookedOverViewModelTest {
             viewModel.open("chat-1")
             advanceUntilIdle()
 
-            viewModel.onHeldAnswer("h-shop", HeldFactAnswer.Save)
+            viewModel.onAction(LookedOverAction.HeldAnswer("h-shop", HeldFactAnswer.Save))
             advanceUntilIdle()
 
             assertEquals(emptyList(), viewModel.uiState.value.held)
