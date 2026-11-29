@@ -113,7 +113,7 @@ class ChatSessionViewModel(
         when (action) {
             is ChatSessionAction.ComposerTextChanged -> composerTextChanged(action.text)
             is ChatSessionAction.Send -> sendMessage(action.text)
-            is ChatSessionAction.Retry -> sendMessage(action.text)
+            is ChatSessionAction.Retry -> retry(action.messageId)
             is ChatSessionAction.AskAgain -> sendMessage(action.question)
             ChatSessionAction.TryAgain -> regenerate()
             ChatSessionAction.Back -> leave(ChatSessionEvent.Back)
@@ -442,6 +442,23 @@ class ChatSessionViewModel(
     private fun composerTextChanged(text: String) {
         onMemberInput()
         _uiState.update { it.copy(composerText = text) }
+    }
+
+    /**
+     * A question that never reached the hub goes again, as any new question, at the end of the chat.
+     * The failed copy goes only once the new one is on its way: if Send is busy, a card waits or the
+     * PIN comes first, it stays, still offering Retry.
+     */
+    private fun retry(messageId: String) {
+        val failed =
+            _uiState.value.messages.firstOrNull {
+                it.id == messageId && it.status in setOf(MessageStatus.FAILED_OFFLINE, MessageStatus.FAILED_ERROR)
+            } ?: return
+        val shownBefore = _uiState.value.messages.size
+        sendMessage(failed.content)
+        if (_uiState.value.messages.size > shownBefore) {
+            _uiState.update { state -> state.copy(messages = state.messages.filterNot { it.id == messageId }) }
+        }
     }
 
     private fun sendMessage(content: String) {

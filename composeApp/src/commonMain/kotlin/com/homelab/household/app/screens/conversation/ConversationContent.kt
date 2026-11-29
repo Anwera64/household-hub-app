@@ -379,7 +379,7 @@ fun ConversationContent(
                             { SentReceipt() }
                         } else if (undelivered) {
                             // Only this case re-sends: the question itself never landed.
-                            { NotSentReceipt(onRetry = { onAction(ChatSessionAction.Retry(message.content)) }) }
+                            { NotSentReceipt(onRetry = { onAction(ChatSessionAction.Retry(message.id)) }) }
                         } else {
                             null
                         },

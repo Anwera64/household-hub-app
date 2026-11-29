@@ -2968,14 +2968,127 @@ class ChatSessionViewModelTest {
         advanceUntilIdle()
     }
 
+    /** An open chat where [question] did not reach the hub; sent again, it is answered. Returns its failed copy. */
+    private fun TestScope.notSent(question: String = WEEK_QUESTION): ChatMessage {
+        var tries = 0
+        every { streamChatTurnUseCase("s-1", question, any()) } calls {
+            if (tries++ == 0) {
+                flow { throw ServerOfflineException("Network unavailable") }
+            } else {
+                flowOf(ChatStreamEvent.Done(messageId = "m-$question", assistantContent = "Answer to $question"))
+            }
+        }
+        viewModel.onAction(ChatSessionAction.Send(question))
+        advanceUntilIdle()
+        return viewModel.uiState.value.messages.last { it.role == MessageRole.USER && it.content == question }
+    }
+
     @Test
-    fun `GIVEN a question that did not reach the hub WHEN the member sends it again THEN it goes`() =
+    fun `GIVEN a question that never reached the hub WHEN Retry is tapped THEN the chat shows it once and it is sent`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            val failed = notSent()
+
+            viewModel.onAction(ChatSessionAction.Retry(failed.id))
+            advanceUntilIdle()
+
+            val messages = viewModel.uiState.value.messages
+            val asked = messages.single { it.role == MessageRole.USER && it.content == WEEK_QUESTION }
+            assertEquals(MessageStatus.SENT, asked.status)
+            assertEquals("Answer to $WEEK_QUESTION", messages[messages.indexOf(asked) + 1].content)
+        }
+
+    @Test
+    fun `GIVEN two questions that never reached the hub WHEN the older is retried THEN only it goes and the other still offers Retry`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            val older = notSent(WEEK_QUESTION)
+            notSent("Dinner Saturday?")
+
+            viewModel.onAction(ChatSessionAction.Retry(older.id))
+            advanceUntilIdle()
+
+            val users = viewModel.uiState.value.messages.filter { it.role == MessageRole.USER }
+            assertEquals(listOf("Dinner Saturday?", WEEK_QUESTION), users.map { it.content })
+            assertEquals(listOf(MessageStatus.FAILED_OFFLINE, MessageStatus.SENT), users.map { it.status })
+            verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", "Dinner Saturday?", any()) }
+        }
+
+    @Test
+    fun `GIVEN a sent question WHEN Retry is sent for it THEN nothing is sent`() =
+        runTest(testDispatcher) {
+            openChatAnsweringTheWeek()
+            viewModel.onAction(ChatSessionAction.Send(WEEK_QUESTION))
+            advanceUntilIdle()
+            val before = viewModel.uiState.value.messages
+            val sent = before.single { it.role == MessageRole.USER }
+
+            viewModel.onAction(ChatSessionAction.Retry(sent.id))
+            advanceUntilIdle()
+
+            assertEquals(before, viewModel.uiState.value.messages)
+            verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", WEEK_QUESTION, any()) }
+        }
+
+    @Test
+    fun `GIVEN no such message WHEN Retry is sent for it THEN nothing is sent`() =
         runTest(testDispatcher) {
             openChatAnsweringTheWeek()
 
-            viewModel.onAction(ChatSessionAction.Retry(WEEK_QUESTION))
+            viewModel.onAction(ChatSessionAction.Retry("unknown"))
             advanceUntilIdle()
 
+            assertTrue(viewModel.uiState.value.messages.isEmpty())
+            verify(VerifyMode.not) { streamChatTurnUseCase(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN a card waiting WHEN a failed question is retried THEN it stays failed and its words go to the composer`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            val failed = notSent()
+            every { streamChatTurnUseCase("s-1", "Dinner Saturday?", any()) } returns
+                flowOf(
+                    ChatStreamEvent.Accepted,
+                    ChatStreamEvent.ToolApprovalProposal("c1", "calendar_write", ToolAction.Create, dinner.details),
+                    ChatStreamEvent.AwaitingApproval(
+                        messageId = "m-2",
+                        assistantContent = "I can add it now.",
+                        parts = pausedAnswer(dinner).parts,
+                    ),
+                )
+            viewModel.onAction(ChatSessionAction.Send("Dinner Saturday?"))
+            advanceUntilIdle()
+            val before = viewModel.uiState.value.messages
+
+            viewModel.onAction(ChatSessionAction.Retry(failed.id))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(before, state.messages)
+            assertEquals(MessageStatus.FAILED_OFFLINE, state.messages.single { it.id == failed.id }.status)
+            assertTrue(state.holdingForCard)
+            assertEquals(WEEK_QUESTION, state.composerText)
+        }
+
+    @Test
+    fun `GIVEN an answer still streaming WHEN a failed question is retried THEN nothing changes`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            val failed = notSent()
+            every { streamChatTurnUseCase("s-1", "Dinner Saturday?", any()) } returns
+                flow {
+                    emit(ChatStreamEvent.Delta("Let me look"))
+                    awaitCancellation()
+                }
+            viewModel.onAction(ChatSessionAction.Send("Dinner Saturday?"))
+            advanceUntilIdle()
+            val before = viewModel.uiState.value
+
+            viewModel.onAction(ChatSessionAction.Retry(failed.id))
+            advanceUntilIdle()
+
+            assertEquals(before, viewModel.uiState.value)
             verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", WEEK_QUESTION, any()) }
         }
 
