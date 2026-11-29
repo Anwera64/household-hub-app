@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.IntOffset
 import com.homelab.household.app.components.AnswerText
+import com.homelab.household.app.components.EmptyState
+import com.homelab.household.app.components.EmptyStateAction
 import com.homelab.household.app.components.HearthScaffold
 import com.homelab.household.app.components.HearthTopBar
 import com.homelab.household.app.components.MessageBubble
@@ -57,6 +59,10 @@ import com.homelab.household.app.resources.conversation_composer_waiting
 import com.homelab.household.app.resources.conversation_failed_line
 import com.homelab.household.app.resources.conversation_failed_title
 import com.homelab.household.app.resources.conversation_greeting
+import com.homelab.household.app.resources.conversation_load_failed_line
+import com.homelab.household.app.resources.conversation_load_failed_title
+import com.homelab.household.app.resources.conversation_load_unreachable_line
+import com.homelab.household.app.resources.conversation_load_unreachable_title
 import com.homelab.household.app.resources.conversation_reconnecting
 import com.homelab.household.app.resources.conversation_reconnecting_detail
 import com.homelab.household.app.resources.conversation_still_working
@@ -85,6 +91,7 @@ import com.homelab.household.domain.model.TurnFailureReason
 import com.homelab.household.presentation.chatsession.CardTimes
 import com.homelab.household.presentation.chatsession.ChatSessionAction
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
+import com.homelab.household.presentation.chatsession.LoadFailure
 import com.homelab.household.presentation.chatsession.TurnState
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -241,9 +248,17 @@ fun ConversationContent(
         modifier = modifier,
         header = {
             // A new chat can start secret too: the hub creates it so with the first message.
-            ConversationTopBar(state = state, secret = secret, onAction = onAction)
+            // A chat that couldn't load has no name to show, and nothing to make secret.
+            ConversationTopBar(
+                state = state,
+                secret = secret,
+                onAction = onAction,
+                showsChat = state.loadFailure == null,
+            )
         },
-        bottomBar = {
+        bottomBar = bottomBar@{
+            // Nothing to answer in a chat that couldn't load, and a Send there would start a new one.
+            if (state.loadFailure != null) return@bottomBar
             Column {
                 // Under the composer, where the problem is — and the message it refused is still
                 // sitting in the field above, so it can simply be sent again.
@@ -298,6 +313,18 @@ fun ConversationContent(
             }
         },
     ) { padding ->
+        val loadFailure = state.loadFailure
+        if (loadFailure != null) {
+            ChatLoadFailure(
+                failure = loadFailure,
+                onAction = onAction,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+            )
+            return@HearthScaffold
+        }
+
         if (state.isNew) {
             Column(
                 modifier = Modifier
@@ -781,17 +808,64 @@ private fun TurnStatus(
 }
 
 /**
+ * Why a chat opened from the list couldn't be read, in place of it: canvas "Conversation ·
+ * couldn't load", the same pattern as Memories when it can't be fetched.
+ */
+@Composable
+private fun ChatLoadFailure(
+    failure: LoadFailure,
+    onAction: (ChatSessionAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        when (failure) {
+            LoadFailure.Unreachable -> {
+                EmptyState(
+                    icon = HearthIcon.HubOffline,
+                    title = stringResource(Res.string.conversation_load_unreachable_title),
+                    line = stringResource(Res.string.conversation_load_unreachable_line),
+                    action = chatReload(onAction),
+                )
+            }
+
+            LoadFailure.Failed -> {
+                EmptyState(
+                    icon = HearthIcon.Error,
+                    title = stringResource(Res.string.conversation_load_failed_title),
+                    line = stringResource(Res.string.conversation_load_failed_line),
+                    action = chatReload(onAction),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun chatReload(onAction: (ChatSessionAction) -> Unit) =
+    EmptyStateAction(stringResource(Res.string.conversation_try_again)) { onAction(ChatSessionAction.ReloadChat) }
+
+/**
  * The chat's own top bar: back, who is answering, and the Secret Mode pill. The locked screen
  * wears it too, so Secret Mode can be turned off while the chat is locked.
+ *
+ * [showsChat] false leaves only Back: a chat that couldn't load has no name or Secret Mode to show.
  */
 @Composable
 internal fun ConversationTopBar(
     state: ChatSessionUiState,
     secret: Boolean,
     onAction: (ChatSessionAction) -> Unit,
+    showsChat: Boolean = true,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
+    if (!showsChat) {
+        HearthTopBar(
+            onBack = { onAction(ChatSessionAction.Back) },
+            backDescription = stringResource(Res.string.conversation_back),
+        )
+        return
+    }
     HearthTopBar(
         onBack = { onAction(ChatSessionAction.Back) },
         backDescription = stringResource(Res.string.conversation_back),

@@ -61,6 +61,10 @@ import com.homelab.household.app.resources.conversation_composer_waiting
 import com.homelab.household.app.resources.conversation_failed_line
 import com.homelab.household.app.resources.conversation_failed_title
 import com.homelab.household.app.resources.conversation_greeting
+import com.homelab.household.app.resources.conversation_load_failed_line
+import com.homelab.household.app.resources.conversation_load_failed_title
+import com.homelab.household.app.resources.conversation_load_unreachable_line
+import com.homelab.household.app.resources.conversation_load_unreachable_title
 import com.homelab.household.app.resources.conversation_not_sent
 import com.homelab.household.app.resources.conversation_reconnecting
 import com.homelab.household.app.resources.conversation_reconnecting_detail
@@ -321,9 +325,29 @@ class ConversationRobot(
 
     suspend fun seesItMayBeSwitchedOff() = seesText(getString(Res.string.conversation_unreachable_line))
 
+    suspend fun seesHubUnreachable() {
+        seesText(getString(Res.string.conversation_load_unreachable_title))
+        seesText(getString(Res.string.conversation_load_unreachable_line))
+    }
+
+    suspend fun seesChatCouldNotLoad() {
+        seesText(getString(Res.string.conversation_load_failed_title))
+        seesText(getString(Res.string.conversation_load_failed_line))
+    }
+
+    suspend fun seesNoGreeting(memberName: String) {
+        node(getString(Res.string.conversation_greeting, memberName)).assertDoesNotExist()
+    }
+
+    fun doesNotSeeAgent(name: String) {
+        test.onAllNodesWithText(name, useUnmergedTree = true).assertCountEquals(0)
+    }
+
     suspend fun tapsTryAgain() {
         node(getString(Res.string.conversation_try_again)).performClick()
     }
+
+    suspend fun seesTryAgain() = seesText(getString(Res.string.conversation_try_again))
 
     suspend fun doesNotSeeTryAgain() {
         node(getString(Res.string.conversation_try_again)).assertDoesNotExist()
@@ -545,6 +569,10 @@ class ConversationRobot(
     /** Waits for words the hub sent, before doing anything with the screen. */
     fun waitsFor(words: String) {
         waitForOne(hasText(words), unmerged = false)
+    }
+
+    fun seesNoComposer() {
+        test.onAllNodes(hasSetTextAction()).assertCountEquals(0)
     }
 
     private fun composer() = test.onNode(hasSetTextAction())

@@ -25,6 +25,7 @@ import com.homelab.household.presentation.chatsession.AgentChoice
 import com.homelab.household.presentation.chatsession.AgentOwner
 import com.homelab.household.presentation.chatsession.AutomaticWrite
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
+import com.homelab.household.presentation.chatsession.LoadFailure
 import com.homelab.household.presentation.chatsession.SecretOffer
 import com.homelab.household.presentation.chatsession.SecretPart
 import com.homelab.household.presentation.chatsession.TurnState
@@ -210,6 +211,11 @@ class ConversationUiStateProvider : PreviewParameterProvider<ChatSessionUiState>
                     selectedAgentId = coordinator.id,
                     agentsFailed = true,
                 ),
+            // Canvas: Conversation · couldn't load, can't reach the hub. Nothing of the chat to
+            // show, so no greeting and no composer: only Back and Try again.
+            "Couldn't load, hub unreachable" to agent.copy(session = null, loadFailure = LoadFailure.Unreachable),
+            // Canvas: Conversation · couldn't load, the hub answered with an error.
+            "Couldn't load, hub failed" to agent.copy(session = null, loadFailure = LoadFailure.Failed),
             "A finished exchange" to
                 agent.copy(
                     messages =

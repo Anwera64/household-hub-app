@@ -193,6 +193,43 @@ class ConversationScreenTest {
         }
 
     @Test
+    fun `GIVEN a chat that couldn't reach the hub WHEN it is shown THEN it says so with Try again and no new-chat greeting or composer`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("Couldn't load, hub unreachable"))
+
+            onConversation {
+                seesHubUnreachable()
+                seesTryAgain()
+                seesNoGreeting("Emma")
+                seesNoComposer()
+                doesNotSeeAgent("Home Coordinator")
+            }
+        }
+
+    @Test
+    fun `GIVEN a chat the hub failed to load WHEN it is shown THEN it says it couldn't load with Try again`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("Couldn't load, hub failed"))
+
+            onConversation {
+                seesChatCouldNotLoad()
+                seesTryAgain()
+                seesNoComposer()
+            }
+        }
+
+    @Test
+    fun `GIVEN a chat that couldn't load WHEN Try again is tapped THEN the reload is asked for`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Couldn't load, hub unreachable"), onAction = { actions += it })
+
+            onConversation { tapsTryAgain() }
+
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.ReloadChat), actions)
+        }
+
+    @Test
     fun `GIVEN an answer being written and text in the composer WHEN send is tapped THEN nothing is sent`() =
         runComposeUiTest {
             val actions = mutableListOf<ChatSessionAction>()
@@ -619,7 +656,8 @@ class ConversationScreenTest {
 
     @Test
     fun `GIVEN every previewed state WHEN it is drawn THEN the agent is shown`() {
-        provider.values.toList().forEach { state ->
+        // A chat that couldn't load has no agent to name: its top bar is Back alone.
+        provider.values.filter { it.loadFailure == null }.toList().forEach { state ->
             runComposeUiTest {
                 conversationScreen(state)
 
