@@ -27,7 +27,8 @@ if echo "$STAGED" | grep -v -e '^\.github/' -e '\.md$' | grep -q .; then
   ./gradlew ktlintCheck :shared:jvmTest \
     --tests "*CleanArchitectureBoundaryTest*" --tests "*KoinDependencyGraphTest*" \
     --tests "*DesignSystemTokenTest*" --tests "*CoroutineSafetyTest*" \
-    --tests "*LintSetupTest*" --tests "*TestsGoThroughRobotsTest*" -q --console=plain
+    --tests "*LintSetupTest*" --tests "*TestsGoThroughRobotsTest*" --tests "*ScreenActionTest*" \
+    -q --console=plain
   if [ $? -ne 0 ]; then
     echo ""
     echo "[Pre-Commit FAILED] Formatting, boundary, DI graph, design-token or coroutine-safety checks failed! Commit aborted."

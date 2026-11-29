@@ -53,11 +53,7 @@ class ConversationScrollTest {
                 Box(modifier = Modifier.size(PHONE_WIDTH, PHONE_HEIGHT)) {
                     ConversationContent(
                         state = state(),
-                        onComposerTextChange = {},
-                        onSend = {},
-                        onRetry = {},
-                        onTryAgain = {},
-                        onBack = {},
+                        onAction = {},
                         memberName = "Emma",
                     )
                 }

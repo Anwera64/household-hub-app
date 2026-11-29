@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.DeviceTimeZone
-import com.homelab.household.domain.model.HeldFactAnswer
-import com.homelab.household.domain.model.ProposalAnswer
 import com.homelab.household.domain.usecase.AnswerChangeUseCase
 import com.homelab.household.domain.usecase.AnswerHeldFactUseCase
 import com.homelab.household.domain.usecase.GetLookedOverUseCase
@@ -14,9 +12,12 @@ import com.homelab.household.domain.usecase.RestoreMemoryUseCase
 import com.homelab.household.domain.usecase.UndoChangeAnswerUseCase
 import com.homelab.household.domain.usecase.UndoHeldFactAnswerUseCase
 import com.homelab.household.domain.util.runCatchingSafe
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -41,6 +42,11 @@ class LookedOverViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LookedOverUiState())
     val uiState: StateFlow<LookedOverUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<LookedOverEvent>(Channel.BUFFERED)
+
+    /** The way out of the sheet, once. */
+    val events: Flow<LookedOverEvent> = _events.receiveAsFlow()
 
     private var sessionId: String? = null
 
@@ -70,7 +76,21 @@ class LookedOverViewModel(
         load(sessionId)
     }
 
-    fun retry() {
+    /** Everything the member does in the sheet. */
+    fun onAction(action: LookedOverAction) {
+        when (action) {
+            is LookedOverAction.Answer -> answers.answer(action.changeId, action.answer)
+            is LookedOverAction.Undo -> answers.undo(action.changeId)
+            is LookedOverAction.Remove -> remove(action.memoryId)
+            is LookedOverAction.Restore -> restore(action.memoryId)
+            LookedOverAction.Retry -> retry()
+            LookedOverAction.AllMemories -> _events.trySend(LookedOverEvent.AllMemories)
+            is LookedOverAction.HeldAnswer -> heldAnswers.answer(action.heldId, action.answer)
+            is LookedOverAction.HeldUndo -> heldAnswers.undo(action.heldId)
+        }
+    }
+
+    private fun retry() {
         sessionId?.let(::load)
     }
 
@@ -99,21 +119,7 @@ class LookedOverViewModel(
         }
     }
 
-    fun onAnswer(
-        changeId: String,
-        answer: ProposalAnswer,
-    ) = answers.answer(changeId, answer)
-
-    fun onUndo(changeId: String) = answers.undo(changeId)
-
-    fun onHeldAnswer(
-        heldId: String,
-        answer: HeldFactAnswer,
-    ) = heldAnswers.answer(heldId, answer)
-
-    fun onHeldUndo(heldId: String) = heldAnswers.undo(heldId)
-
-    fun onRemove(memoryId: String) {
+    private fun remove(memoryId: String) {
         val row = _uiState.value.remembered.firstOrNull { it.item.id == memoryId } ?: return
         if (!row.item.canRemove || row.removed) return
         mark(memoryId, removed = true)
@@ -131,7 +137,7 @@ class LookedOverViewModel(
         }
     }
 
-    fun onRestore(memoryId: String) {
+    private fun restore(memoryId: String) {
         if (_uiState.value.remembered.firstOrNull { it.item.id == memoryId }?.removed != true) return
         mark(memoryId, removed = false)
         viewModelScope.launch {

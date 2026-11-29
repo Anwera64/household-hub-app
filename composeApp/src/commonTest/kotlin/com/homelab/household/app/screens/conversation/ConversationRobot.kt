@@ -178,7 +178,8 @@ import com.homelab.household.app.resources.tool_step_automatic
 import com.homelab.household.app.resources.tool_step_named
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.domain.model.EventTime
-import com.homelab.household.domain.model.ProposalDetails
+import com.homelab.household.presentation.chatsession.CardTimes
+import com.homelab.household.presentation.chatsession.ChatSessionAction
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import com.homelab.household.presentation.memories.LocalEventTime
 import com.homelab.household.presentation.memories.MemoryAge
@@ -1244,61 +1245,31 @@ suspend fun ComposeUiTest.onConversation(block: suspend ConversationRobot.() -> 
     ConversationRobot(this).block()
 }
 
-/** The screen under test, with only the callbacks a given test cares about wired up. */
+/** The screen under test, every action it sends handed to [onAction]. */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.conversationScreen(
     state: ChatSessionUiState,
     darkTheme: Boolean = false,
-    onSend: (String) -> Unit = {},
-    onComposerTextChange: (String) -> Unit = {},
-    onRetry: (String) -> Unit = {},
-    onTryAgain: () -> Unit = {},
-    onSelectAgent: (String) -> Unit = {},
-    onRetryAgents: () -> Unit = {},
-    onDecide: (String, Boolean, ProposalDetails?) -> Unit = { _, _, _ -> },
-    onConnectCalendar: () -> Unit = {},
-    onApproveAutomatically: (String, ProposalDetails?) -> Unit = { _, _ -> },
-    onUndoAutomatic: () -> Unit = {},
-    onLookedOver: () -> Unit = {},
-    onTurnOnSecret: () -> Unit = {},
-    onAcceptSecretOffer: () -> Unit = {},
-    onDeclineSecretOffer: () -> Unit = {},
-    onTurnOffSecret: () -> Unit = {},
-    onKeepSecret: () -> Unit = {},
-    onConfirmSecretOff: (dontAskAgain: Boolean) -> Unit = {},
-    onUnlockSecretPart: () -> Unit = {},
-    memoryAge: (Instant) -> MemoryAge? = { MemoryAge.Month(MARCH) },
-    eventTime: (EventTime) -> LocalEventTime? = { localEventTime(it.startsAt, offsetSeconds = 0, it.allDay) },
+    onAction: (ChatSessionAction) -> Unit = {},
 ) {
     setContent {
         StillTheme(darkTheme = darkTheme) {
             ConversationContent(
                 state = state,
-                onComposerTextChange = onComposerTextChange,
-                onSend = onSend,
-                onRetry = onRetry,
-                onTryAgain = onTryAgain,
-                onSelectAgent = onSelectAgent,
-                onRetryAgents = onRetryAgents,
-                onDecide = onDecide,
-                onConnectCalendar = onConnectCalendar,
-                onApproveAutomatically = onApproveAutomatically,
-                onUndoAutomatic = onUndoAutomatic,
-                onLookedOver = onLookedOver,
-                onTurnOnSecret = onTurnOnSecret,
-                onAcceptSecretOffer = onAcceptSecretOffer,
-                onDeclineSecretOffer = onDeclineSecretOffer,
-                onTurnOffSecret = onTurnOffSecret,
-                onKeepSecret = onKeepSecret,
-                onConfirmSecretOff = onConfirmSecretOff,
-                onUnlockSecretPart = onUnlockSecretPart,
-                memoryAge = memoryAge,
-                eventTime = eventTime,
-                onBack = {},
+                onAction = onAction,
+                cardTimes = MarchCardTimes,
                 memberName = "Emma",
             )
         }
     }
+}
+
+/** The phone's clock for the cards: every stored memory noted in March, every event in UTC. */
+private object MarchCardTimes : CardTimes {
+    override fun memoryAge(at: Instant): MemoryAge = MemoryAge.Month(MARCH)
+
+    override fun eventTime(event: EventTime): LocalEventTime =
+        localEventTime(event.startsAt, offsetSeconds = 0, event.allDay)
 }
 
 /** Every stored memory in the screen's states was noted in March. */

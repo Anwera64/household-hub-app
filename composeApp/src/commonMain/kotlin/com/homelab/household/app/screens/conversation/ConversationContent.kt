@@ -78,20 +78,17 @@ import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
 import com.homelab.household.domain.model.AnswerPart
 import com.homelab.household.domain.model.ChatMessage
-import com.homelab.household.domain.model.EventTime
 import com.homelab.household.domain.model.HubTool
 import com.homelab.household.domain.model.MessageRole
 import com.homelab.household.domain.model.MessageStatus
-import com.homelab.household.domain.model.ProposalDetails
 import com.homelab.household.domain.model.TurnFailureReason
+import com.homelab.household.presentation.chatsession.CardTimes
+import com.homelab.household.presentation.chatsession.ChatSessionAction
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import com.homelab.household.presentation.chatsession.TurnState
-import com.homelab.household.presentation.memories.LocalEventTime
-import com.homelab.household.presentation.memories.MemoryAge
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Instant
 
 const val CONVERSATION_TRANSCRIPT_TAG = "ConversationTranscript"
 
@@ -112,46 +109,17 @@ private const val TURN_KEY = "turn"
  * answer is being written it keeps its colour and its placeholder says what it is waiting for,
  * because a send at that moment would answer 409 and failing at it would be worse than saying so.
  *
- * Stateless — [ConversationScreen] owns the ViewModel.
+ * Stateless — [ConversationScreen] owns the ViewModel. Everything the member does goes to it as one
+ * [ChatSessionAction].
  */
 @Composable
 fun ConversationContent(
     state: ChatSessionUiState,
-    onComposerTextChange: (String) -> Unit,
-    onSend: (String) -> Unit,
-    onRetry: (String) -> Unit,
-    onTryAgain: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (ChatSessionAction) -> Unit,
     modifier: Modifier = Modifier,
     memberName: String = "",
-    onSelectAgent: (String) -> Unit = {},
-    onRetryAgents: () -> Unit = {},
-    onDecide: (toolCallId: String, approved: Boolean, edited: ProposalDetails?) -> Unit = { _, _, _ -> },
-    onConnectCalendar: () -> Unit = {},
-    onApproveAutomatically: (
-        toolCallId: String,
-        edited: ProposalDetails?,
-    ) -> Unit = { id, edited -> onDecide(id, true, edited) },
-    onUndoAutomatic: () -> Unit = {},
-    onLookedOver: () -> Unit = {},
-    /** The header's OFF pill: make this chat secret from here on. */
-    onTurnOnSecret: () -> Unit = {},
-    /** "Make it secret" on the card offering Secret Mode after a private message. */
-    onAcceptSecretOffer: () -> Unit = {},
-    /** "Not now" on that card. */
-    onDeclineSecretOffer: () -> Unit = {},
-    /** The header's ON pill: turn Secret Mode off, after the sheet unless the member said not to ask. */
-    onTurnOffSecret: () -> Unit = {},
-    /** "Keep secret" on that sheet, or the sheet dismissed. */
-    onKeepSecret: () -> Unit = {},
-    /** "Turn off" on that sheet, with whether "Don't ask again" was ticked. */
-    onConfirmSecretOff: (dontAskAgain: Boolean) -> Unit = {},
-    /** Unlock on a locked secret part: the PIN, then the part opens in place. */
-    onUnlockSecretPart: () -> Unit = {},
-    /** When a stored memory on a Remember or Forget card was noted. */
-    memoryAge: (Instant) -> MemoryAge? = { null },
-    /** The day and time a card's event memory adds to its title, on this phone. */
-    eventTime: (EventTime) -> LocalEventTime? = { null },
+    /** When a Remember or Forget card's memory was noted, and the day and time of its event, on this phone. */
+    cardTimes: CardTimes = CardTimes.None,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
@@ -263,20 +231,17 @@ fun ConversationContent(
     }
 
     if (state.askingToTurnOffSecret) {
-        SecretOffSheet(onKeep = onKeepSecret, onTurnOff = onConfirmSecretOff)
+        SecretOffSheet(
+            onKeep = { onAction(ChatSessionAction.KeepSecret) },
+            onTurnOff = { dontAskAgain -> onAction(ChatSessionAction.ConfirmSecretOff(dontAskAgain)) },
+        )
     }
 
     HearthScaffold(
         modifier = modifier,
         header = {
             // A new chat can start secret too: the hub creates it so with the first message.
-            ConversationTopBar(
-                state = state,
-                secret = secret,
-                onBack = onBack,
-                onTurnOnSecret = onTurnOnSecret,
-                onTurnOffSecret = onTurnOffSecret,
-            )
+            ConversationTopBar(state = state, secret = secret, onAction = onAction)
         },
         bottomBar = {
             Column {
@@ -303,10 +268,10 @@ fun ConversationContent(
                     value = state.composerText,
                     // A secret chat's one sign at the edge of the screen, where you type.
                     dashed = secret,
-                    onValueChange = onComposerTextChange,
+                    onValueChange = { onAction(ChatSessionAction.ComposerTextChanged(it)) },
                     onSend = {
                         if (state.canSend && state.composerText.isNotBlank()) {
-                            onSend(state.composerText)
+                            onAction(ChatSessionAction.Send(state.composerText))
                         }
                     },
                     placeholder =
@@ -354,10 +319,10 @@ fun ConversationContent(
                         failed = state.agentsFailed,
                         currentAgentName = state.agentName,
                         onSelect = { agentId ->
-                            onSelectAgent(agentId)
+                            onAction(ChatSessionAction.SelectAgent(agentId))
                             picking = false
                         },
-                        onRetry = onRetryAgents,
+                        onRetry = { onAction(ChatSessionAction.RetryAgents) },
                         onDismiss = { picking = false },
                     )
                 }
@@ -393,18 +358,14 @@ fun ConversationContent(
             if (message.role == MessageRole.ASSISTANT) {
                 // A fixed step can ask its question again only while this is the latest answer:
                 // after a newer message the conversation has moved on (canvas: ToolFixedLater).
-                val question = askAgainQuestion(state, message.id)
                 // Finished, so its steps fold away and it reads as the answer.
                 Answer(
                     parts = message.parts,
                     written = message.content,
                     folded = true,
-                    onDecide = onDecide,
-                    onConnectCalendar = onConnectCalendar,
-                    onAskAgain = question?.let { { onSend(it) } },
-                    onApproveAutomatically = onApproveAutomatically,
-                    memoryAge = memoryAge,
-                    eventTime = eventTime,
+                    onAction = onAction,
+                    cardTimes = cardTimes,
+                    askAgain = askAgainQuestion(state, message.id),
                 )
             } else {
                 MessageBubble(
@@ -418,7 +379,7 @@ fun ConversationContent(
                             { SentReceipt() }
                         } else if (undelivered) {
                             // Only this case re-sends: the question itself never landed.
-                            { NotSentReceipt(onRetry = { onRetry(message.content) }) }
+                            { NotSentReceipt(onRetry = { onAction(ChatSessionAction.Retry(message.content)) }) }
                         } else {
                             null
                         },
@@ -458,7 +419,9 @@ fun ConversationContent(
                             val lookedOver = state.session?.lookedOver
                             val lookedOverAt = state.lookedOverAt
                             if (lookedOver != null && lookedOverAt != null) {
-                                LookedOverLine(lookedOver, lookedOverAt, onOpen = onLookedOver)
+                                LookedOverLine(lookedOver, lookedOverAt, onOpen = {
+                                    onAction(ChatSessionAction.OpenLookedOver)
+                                })
                             }
                         }
 
@@ -471,7 +434,7 @@ fun ConversationContent(
                         }
 
                         is TranscriptRow.LockedPart -> {
-                            LockedSecretPart(messages = row.messages, onUnlock = onUnlockSecretPart)
+                            LockedSecretPart(messages = row.messages, onUnlock = { onAction(ChatSessionAction.Unlock) })
                         }
                     }
                 }
@@ -485,11 +448,8 @@ fun ConversationContent(
                         parts = state.parts,
                         written = state.streamingMessage.orEmpty(),
                         folded = false,
-                        onDecide = onDecide,
-                        onConnectCalendar = onConnectCalendar,
-                        onApproveAutomatically = onApproveAutomatically,
-                        memoryAge = memoryAge,
-                        eventTime = eventTime,
+                        onAction = onAction,
+                        cardTimes = cardTimes,
                     ) {
                         val tool = state.activeTool
                         when {
@@ -508,7 +468,7 @@ fun ConversationContent(
                             }
 
                             else -> {
-                                TurnStatus(state, onTryAgain)
+                                TurnStatus(state, onTryAgain = { onAction(ChatSessionAction.TryAgain) })
                             }
                         }
                     }
@@ -519,7 +479,11 @@ fun ConversationContent(
             val secretOffer = state.secretOffer
             if (secretOffer != null) {
                 item(key = SECRET_OFFER_KEY) {
-                    SecretOfferCard(secretOffer, onAccept = onAcceptSecretOffer, onDecline = onDeclineSecretOffer)
+                    SecretOfferCard(
+                        secretOffer,
+                        onAccept = { onAction(ChatSessionAction.AcceptSecretOffer) },
+                        onDecline = { onAction(ChatSessionAction.DeclineSecretOffer) },
+                    )
                 }
             }
 
@@ -527,7 +491,7 @@ fun ConversationContent(
             val madeAutomatic = state.madeAutomatic
             if (madeAutomatic != null) {
                 item(key = MADE_AUTOMATIC_KEY) {
-                    NowAutomaticLine(madeAutomatic, onUndo = onUndoAutomatic)
+                    NowAutomaticLine(madeAutomatic, onUndo = { onAction(ChatSessionAction.UndoAutomatic) })
                 }
             }
         }
@@ -570,19 +534,17 @@ private fun Thinking(
  *
  * [written] is the answer as plain text, drawn as it always was when there are no parts to draw
  * it from: an answer saved before the hub kept them, or one whose words have not started yet.
- * [status] sits where the answer stopped.
+ * [status] sits where the answer stopped. [askAgain] is the question a fixed step can ask again,
+ * while this is the latest answer.
  */
 @Composable
 private fun Answer(
     parts: List<AnswerPart>,
     written: String,
     folded: Boolean,
-    onDecide: (toolCallId: String, approved: Boolean, edited: ProposalDetails?) -> Unit,
-    onConnectCalendar: () -> Unit,
-    onApproveAutomatically: (toolCallId: String, edited: ProposalDetails?) -> Unit,
-    memoryAge: (Instant) -> MemoryAge?,
-    eventTime: (EventTime) -> LocalEventTime?,
-    onAskAgain: (() -> Unit)? = null,
+    onAction: (ChatSessionAction) -> Unit,
+    cardTimes: CardTimes,
+    askAgain: String? = null,
     status: (@Composable () -> Unit)? = null,
 ) {
     val runs = parts.runs(written)
@@ -599,10 +561,14 @@ private fun Answer(
                     is AnswerRun.Card -> {
                         ToolApprovalCard(
                             card = run.card,
-                            onDecide = onDecide,
-                            onApproveAutomatically = onApproveAutomatically,
-                            memoryAge = memoryAge,
-                            eventTime = eventTime,
+                            onDecide = { toolCallId, approved, edited ->
+                                onAction(ChatSessionAction.Decide(toolCallId, approved, edited))
+                            },
+                            onApproveAutomatically = { toolCallId, edited ->
+                                onAction(ChatSessionAction.ApproveAutomatically(toolCallId, edited))
+                            },
+                            memoryAge = cardTimes::memoryAge,
+                            eventTime = cardTimes::eventTime,
                         )
                     }
 
@@ -610,8 +576,11 @@ private fun Answer(
                     is AnswerRun.Fix -> {
                         ToolFixCard(
                             fix = run.fix,
-                            onFix = onConnectCalendar,
-                            onAskAgain = onAskAgain.takeIf { run.fix.fixed },
+                            onFix = { onAction(ChatSessionAction.ConnectCalendar) },
+                            onAskAgain =
+                                askAgain
+                                    ?.takeIf { run.fix.fixed }
+                                    ?.let { question -> { onAction(ChatSessionAction.AskAgain(question)) } },
                         )
                     }
 
@@ -819,16 +788,20 @@ private fun TurnStatus(
 internal fun ConversationTopBar(
     state: ChatSessionUiState,
     secret: Boolean,
-    onBack: () -> Unit,
-    onTurnOnSecret: () -> Unit,
-    onTurnOffSecret: () -> Unit,
+    onAction: (ChatSessionAction) -> Unit,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
     HearthTopBar(
-        onBack = onBack,
+        onBack = { onAction(ChatSessionAction.Back) },
         backDescription = stringResource(Res.string.conversation_back),
-        actions = { SecretPill(on = secret, onTurnOn = onTurnOnSecret, onTurnOff = onTurnOffSecret) },
+        actions = {
+            SecretPill(
+                on = secret,
+                onTurnOn = { onAction(ChatSessionAction.TurnOnSecret) },
+                onTurnOff = { onAction(ChatSessionAction.TurnOffSecret) },
+            )
+        },
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.sm),
@@ -856,11 +829,7 @@ private fun ConversationContentPreview(
         CompositionLocalProvider(LocalHearthMotion provides StillMotion) {
             ConversationContent(
                 state = state,
-                onComposerTextChange = {},
-                onSend = {},
-                onRetry = {},
-                onTryAgain = {},
-                onBack = {},
+                onAction = {},
                 memberName = "Emma",
             )
         }

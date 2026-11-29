@@ -19,11 +19,13 @@ import com.homelab.household.domain.model.RepeatEvery
 import com.homelab.household.domain.model.ToolAction
 import com.homelab.household.domain.model.ToolFailureReason
 import com.homelab.household.domain.model.ToolSummary
+import com.homelab.household.presentation.chatsession.ChatSessionAction
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import com.homelab.household.presentation.chatsession.SecretOffer
 import com.homelab.household.presentation.chatsession.SecretPart
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -57,8 +59,8 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a chat that was looked over WHEN drawn THEN the line sits after the last message read and a tap opens what it remembered`() =
         runComposeUiTest {
-            var opened = 0
-            conversationScreen(stateNamed("Looked over"), onLookedOver = { opened++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Looked over"), onAction = { actions += it })
 
             onConversation {
                 seesTheLookedOverLine(remembered = 2, toCheck = 1, time = "10:52")
@@ -69,7 +71,7 @@ class ConversationScreenTest {
                 tapsTheLookedOverLine()
             }
 
-            assertEquals(1, opened)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.OpenLookedOver), actions)
         }
 
     @Test
@@ -83,43 +85,43 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a look-over that only held a fact WHEN the line is tapped THEN it opens the sheet`() =
         runComposeUiTest {
-            var opened = 0
-            conversationScreen(stateNamed("Looked over, only held"), onLookedOver = { opened++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Looked over, only held"), onAction = { actions += it })
 
             onConversation {
                 seesTheLookedOverLineToCheck(toCheck = 1, time = "10:52")
                 tapsTheLookedOverLine()
             }
 
-            assertEquals(1, opened)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.OpenLookedOver), actions)
         }
 
     @Test
     fun `GIVEN a look-over that kept nothing WHEN drawn THEN the line says nothing new and opens nothing`() =
         runComposeUiTest {
-            var opened = 0
-            conversationScreen(stateNamed("Looked over, nothing new"), onLookedOver = { opened++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Looked over, nothing new"), onAction = { actions += it })
 
             onConversation {
                 seesNothingNewAt("10:52")
                 tapsTheLookedOverLine()
             }
 
-            assertEquals(0, opened)
+            assertEquals(emptyList(), actions)
         }
 
     @Test
     fun `GIVEN a question that never reached the hub WHEN retry is tapped THEN the bubble is marked not sent and the question is sent again`() =
         runComposeUiTest {
-            val resent = mutableListOf<String>()
-            conversationScreen(stateNamed("Never reached the hub"), onRetry = { resent += it })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Never reached the hub"), onAction = { actions += it })
 
             onConversation {
                 seesNotSent()
                 tapsRetry()
             }
 
-            assertEquals(listOf("Actually, make it 20:30"), resent)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Retry("Actually, make it 20:30")), actions)
         }
 
     @Test
@@ -163,8 +165,8 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN an answer that failed WHEN try again is tapped THEN the failure says the question arrived and a fresh answer is asked for`() =
         runComposeUiTest {
-            var triedAgain = false
-            conversationScreen(stateNamed("The answer failed"), onTryAgain = { triedAgain = true })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("The answer failed"), onAction = { actions += it })
 
             onConversation {
                 seesAnswerFailed()
@@ -172,14 +174,14 @@ class ConversationScreenTest {
                 tapsTryAgain()
             }
 
-            assertEquals(true, triedAgain)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.TryAgain), actions)
         }
 
     @Test
     fun `GIVEN an agent that could not be reached WHEN try again is tapped THEN it says the agent may be switched off and asks again`() =
         runComposeUiTest {
-            var triedAgain = false
-            conversationScreen(stateNamed("The agent couldn't be reached"), onTryAgain = { triedAgain = true })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("The agent couldn't be reached"), onAction = { actions += it })
 
             onConversation {
                 seesAgentUnreachable()
@@ -187,65 +189,65 @@ class ConversationScreenTest {
                 tapsTryAgain()
             }
 
-            assertEquals(true, triedAgain)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.TryAgain), actions)
         }
 
     @Test
     fun `GIVEN an answer being written and text in the composer WHEN send is tapped THEN nothing is sent`() =
         runComposeUiTest {
-            val sent = mutableListOf<String>()
+            val actions = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Stream dropped, reconnecting").copy(composerText = "and another thing"),
-                onSend = { sent += it },
+                onAction = { actions += it },
             )
 
             onConversation { tapsSend() }
 
             // A second send would answer 409; the placeholder says so instead of failing at it.
-            assertEquals(emptyList(), sent)
+            assertEquals(emptyList(), actions)
         }
 
     @Test
     fun `GIVEN a finished exchange and text in the composer WHEN send is tapped THEN the text is sent`() =
         runComposeUiTest {
-            val sent = mutableListOf<String>()
+            val actions = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("A finished exchange").copy(composerText = "And Saturday?"),
-                onSend = { sent += it },
+                onAction = { actions += it },
             )
 
             onConversation { tapsSend() }
 
-            assertEquals(listOf("And Saturday?"), sent)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Send("And Saturday?")), actions)
         }
 
     @Test
     fun `GIVEN an answer being written and text in the composer WHEN the keyboard send key is pressed THEN nothing is sent`() =
         runComposeUiTest {
-            val sent = mutableListOf<String>()
+            val actions = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Stream dropped, reconnecting").copy(composerText = "and another thing"),
-                onSend = { sent += it },
+                onAction = { actions += it },
             )
 
             onConversation { pressesSendOnTheKeyboard() }
 
             // Otherwise Enter would be a way round the rule the send button obeys.
-            assertEquals(emptyList(), sent)
+            assertEquals(emptyList(), actions)
         }
 
     @Test
     fun `GIVEN a finished exchange and text in the composer WHEN the keyboard send key is pressed THEN the text is sent`() =
         runComposeUiTest {
-            val sent = mutableListOf<String>()
+            val actions = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("A finished exchange").copy(composerText = "And Saturday?"),
-                onSend = { sent += it },
+                onAction = { actions += it },
             )
 
             onConversation { pressesSendOnTheKeyboard() }
 
-            assertEquals(listOf("And Saturday?"), sent)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Send("And Saturday?")), actions)
         }
 
     /**
@@ -735,8 +737,8 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN the sheet is open WHEN another agent is picked THEN it is chosen and the sheet closes`() =
         runComposeUiTest {
-            var picked: String? = null
-            conversationScreen(stateNamed("New chat"), onSelectAgent = { picked = it })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("New chat"), onAction = { actions += it })
 
             onConversation {
                 tapsTheAvatar()
@@ -744,15 +746,15 @@ class ConversationScreenTest {
             }
             waitForIdle()
 
-            assertEquals("agent-research", picked)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.SelectAgent("agent-research")), actions)
             onConversation { doesNotSeeTheAgentPicker() }
         }
 
     @Test
     fun `GIVEN the agents did not load WHEN the sheet opens THEN it says so and can ask again`() =
         runComposeUiTest {
-            var retried = false
-            conversationScreen(stateNamed("New chat, agents didn't load"), onRetryAgents = { retried = true })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("New chat, agents didn't load"), onAction = { actions += it })
 
             onConversation {
                 tapsTheAvatar()
@@ -760,15 +762,15 @@ class ConversationScreenTest {
                 seesAgentsDidNotLoad()
                 tapsTryAgain()
             }
-            assertTrue(retried)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.RetryAgents), actions)
         }
 
     /** Canvas: ToolApproveRemove. The removal reads in red and "Remove" is the answer on the right. */
     @Test
     fun `GIVEN a removal waiting on the member WHEN drawn THEN the card says what goes and when and asks Keep it or Remove`() =
         runComposeUiTest {
-            val decided = mutableListOf<Pair<String, Boolean>>()
-            conversationScreen(stateNamed("Approving a removal"), onDecide = { id, ok, _ -> decided += id to ok })
+            val decided = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Approving a removal"), onAction = { decided += it })
 
             onConversation {
                 seesTheRemovalCard()
@@ -782,7 +784,13 @@ class ConversationScreenTest {
                 tapsKeep()
             }
 
-            assertEquals(listOf("c-1" to true, "c-1" to false), decided)
+            assertEquals(
+                listOf<ChatSessionAction>(
+                    ChatSessionAction.Decide("c-1", approved = true),
+                    ChatSessionAction.Decide("c-1", approved = false),
+                ),
+                decided,
+            )
         }
 
     /** Canvas: RepeatAdd. How often sits under the first date, and a new event has no dates to choose between. */
@@ -802,10 +810,10 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN one date of a series to remove WHEN the member picks this and following THEN Remove sends that`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Removing one date of a series"),
-                onDecide = { _, _, edited -> decided += edited },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -820,16 +828,16 @@ class ConversationScreenTest {
                 tapsRemove()
             }
 
-            assertEquals(EventScope.ThisAndFollowing, (decided.single() as ProposalDetails.CalendarEvent).scope)
+            assertEquals(EventScope.ThisAndFollowing, (decided.editedDecision() as ProposalDetails.CalendarEvent).scope)
         }
 
     @Test
     fun `GIVEN one date of a series to remove WHEN removed as proposed THEN nothing is sent as edited`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Removing one date of a series"),
-                onDecide = { _, _, edited -> decided += edited },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -838,16 +846,16 @@ class ConversationScreenTest {
                 tapsRemove()
             }
 
-            assertEquals(listOf<ProposalDetails?>(null), decided)
+            assertNull(decided.editedDecision())
         }
 
     @Test
     fun `GIVEN one date of a series to change WHEN the member picks this and following and ticks from now on THEN the pick goes with it`() =
         runComposeUiTest {
-            val automatic = mutableListOf<ProposalDetails?>()
+            val automatic = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Changing one date of a series"),
-                onApproveAutomatically = { _, edited -> automatic += edited },
+                onAction = { automatic += it },
             )
 
             onConversation {
@@ -856,7 +864,10 @@ class ConversationScreenTest {
                 tapsApprove()
             }
 
-            assertEquals(EventScope.ThisAndFollowing, (automatic.single() as ProposalDetails.CalendarEvent).scope)
+            assertEquals(
+                EventScope.ThisAndFollowing,
+                (automatic.editedAutomatic() as ProposalDetails.CalendarEvent).scope,
+            )
         }
 
     @Test
@@ -888,8 +899,8 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN an add the calendar refused WHEN the answer is drawn THEN the card says so and Reconnect calendar opens the connect flow`() =
         runComposeUiTest {
-            var connects = 0
-            conversationScreen(stateNamed("A tool that failed"), onConnectCalendar = { connects++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("A tool that failed"), onAction = { actions += it })
 
             onConversation {
                 seesTheCalendarRefusedTheAdd()
@@ -900,15 +911,15 @@ class ConversationScreenTest {
                 tapsReconnectCalendar()
             }
 
-            assertEquals(1, connects)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.ConnectCalendar), actions)
         }
 
     /** Canvas: ToolFixedCard. The retry icon asks the answer's question again, as a new message. */
     @Test
     fun `GIVEN a fixed step in the latest answer WHEN the card is drawn THEN it says the calendar is connected and Ask again sends the question`() =
         runComposeUiTest {
-            val sent = mutableListOf<String>()
-            conversationScreen(stateNamed("A fixed tool, the latest answer"), onSend = { sent += it })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("A fixed tool, the latest answer"), onAction = { actions += it })
 
             onConversation {
                 seesTheCalendarIsConnected()
@@ -917,7 +928,10 @@ class ConversationScreenTest {
                 tapsAskAgain()
             }
 
-            assertEquals(listOf("Put the print shop cutoff in my calendar"), sent)
+            assertEquals(
+                listOf<ChatSessionAction>(ChatSessionAction.AskAgain("Put the print shop cutoff in my calendar")),
+                actions,
+            )
         }
 
     /** Canvas: ToolFixedLater. */
@@ -953,12 +967,10 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN an add waiting on the member WHEN the box is ticked and it is approved THEN it is approved automatically`() =
         runComposeUiTest {
-            val decided = mutableListOf<Pair<String, Boolean>>()
-            val automatic = mutableListOf<String>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Auto-approving an add"),
-                onDecide = { id, ok, _ -> decided += id to ok },
-                onApproveAutomatically = { id, _ -> automatic += id },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -969,25 +981,21 @@ class ConversationScreenTest {
                 tapsApprove()
             }
 
-            assertEquals(listOf("c-1"), automatic)
-            assertEquals(emptyList(), decided)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.ApproveAutomatically("c-1")), decided)
         }
 
     @Test
     fun `GIVEN an add waiting on the member WHEN approved without ticking THEN it is only approved`() =
         runComposeUiTest {
-            val decided = mutableListOf<Pair<String, Boolean>>()
-            val automatic = mutableListOf<String>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Auto-approving an add"),
-                onDecide = { id, ok, _ -> decided += id to ok },
-                onApproveAutomatically = { id, _ -> automatic += id },
+                onAction = { decided += it },
             )
 
             onConversation { tapsApprove() }
 
-            assertEquals(listOf("c-1" to true), decided)
-            assertEquals(emptyList(), automatic)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Decide("c-1", approved = true)), decided)
         }
 
     /** Canvas: CalLabelA. With several calendars the card says which one, after the time. */
@@ -1017,8 +1025,8 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN an add made automatic WHEN drawn THEN its record says automatic and Undo asks again`() =
         runComposeUiTest {
-            var undone = false
-            conversationScreen(stateNamed("Adding is automatic"), onUndoAutomatic = { undone = true })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Adding is automatic"), onAction = { actions += it })
 
             onConversation {
                 seesRecordOfAddingAutomatically("Print shop cutoff")
@@ -1026,23 +1034,31 @@ class ConversationScreenTest {
                 tapsUndo()
             }
 
-            assertTrue(undone)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.UndoAutomatic), actions)
         }
 
     // ---- edit before approving (slice 4, PR 4) -------------------------------
 
-    private fun ComposeUiTest.editing(decided: MutableList<Triple<String, Boolean, ProposalDetails?>>) =
+    private fun ComposeUiTest.editing(decided: MutableList<ChatSessionAction>) =
         conversationScreen(
             stateNamed("Auto-approving an add"),
-            onDecide = { id, ok, edit -> decided += Triple(id, ok, edit) },
+            onAction = { decided += it },
         )
 
+    /** What the one card answer sent was changed to: null when it went as proposed. */
+    private fun List<ChatSessionAction>.editedDecision(): ProposalDetails? =
+        (single() as ChatSessionAction.Decide).edited
+
+    /** The same, for an approval with the from-now-on box ticked. */
+    private fun List<ChatSessionAction>.editedAutomatic(): ProposalDetails? =
+        (single() as ChatSessionAction.ApproveAutomatically).edited
+
     private fun sent(start: EventMoment) =
-        listOf(
-            Triple<String, Boolean, ProposalDetails?>(
-                "c-1",
-                true,
-                ProposalDetails.CalendarEvent(title = null, start = start, end = null, allDay = false),
+        listOf<ChatSessionAction>(
+            ChatSessionAction.Decide(
+                toolCallId = "c-1",
+                approved = true,
+                edited = ProposalDetails.CalendarEvent(title = null, start = start, end = null, allDay = false),
             ),
         )
 
@@ -1076,7 +1092,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a card being edited WHEN a time is picked THEN it is marked and Approve with changes sends it`() =
         runComposeUiTest {
-            val decided = mutableListOf<Triple<String, Boolean, ProposalDetails?>>()
+            val decided = mutableListOf<ChatSessionAction>()
             editing(decided)
 
             onConversation {
@@ -1098,7 +1114,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a card being edited WHEN a day is picked THEN it is marked and Approve with changes sends it`() =
         runComposeUiTest {
-            val decided = mutableListOf<Triple<String, Boolean, ProposalDetails?>>()
+            val decided = mutableListOf<ChatSessionAction>()
             editing(decided)
 
             onConversation {
@@ -1135,7 +1151,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a card being edited WHEN the title is emptied THEN Approve says why and sends nothing`() =
         runComposeUiTest {
-            val decided = mutableListOf<Triple<String, Boolean, ProposalDetails?>>()
+            val decided = mutableListOf<ChatSessionAction>()
             editing(decided)
 
             onConversation {
@@ -1153,7 +1169,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a card being edited WHEN Cancel is tapped THEN the edits go and plain Approve sends no edit`() =
         runComposeUiTest {
-            val decided = mutableListOf<Triple<String, Boolean, ProposalDetails?>>()
+            val decided = mutableListOf<ChatSessionAction>()
             editing(decided)
 
             onConversation {
@@ -1166,7 +1182,10 @@ class ConversationScreenTest {
                 tapsApprove()
             }
 
-            assertEquals(listOf(Triple<String, Boolean, ProposalDetails?>("c-1", true, null)), decided)
+            assertEquals(
+                listOf<ChatSessionAction>(ChatSessionAction.Decide("c-1", approved = true, edited = null)),
+                decided,
+            )
         }
 
     @Test
@@ -1181,10 +1200,10 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN this and following picked on one date of a series WHEN it is edited and approved THEN both the edit and the pick are sent`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Changing one date of a series"),
-                onDecide = { _, _, edited -> decided += edited },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -1194,7 +1213,7 @@ class ConversationScreenTest {
                 tapsApproveWithChanges(scrolling = true)
             }
 
-            val sent = decided.single() as ProposalDetails.CalendarEvent
+            val sent = decided.editedDecision() as ProposalDetails.CalendarEvent
             assertEquals("Swim", sent.title)
             assertEquals(EventScope.ThisAndFollowing, sent.scope)
         }
@@ -1202,10 +1221,10 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN one date of a series WHEN only its title is edited THEN it stays a change to that one date`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Changing one date of a series"),
-                onDecide = { _, _, edited -> decided += edited },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -1214,7 +1233,7 @@ class ConversationScreenTest {
                 tapsApproveWithChanges(scrolling = true)
             }
 
-            val sent = decided.single() as ProposalDetails.CalendarEvent
+            val sent = decided.editedDecision() as ProposalDetails.CalendarEvent
             assertEquals("Swim", sent.title)
             assertEquals(EventScope.OnlyThis, sent.scope)
         }
@@ -1222,10 +1241,10 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN one date of a series being edited WHEN drawn THEN the switch is there with the pick and changing it there is what is sent`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Changing one date of a series"),
-                onDecide = { _, _, edited -> decided += edited },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -1238,19 +1257,19 @@ class ConversationScreenTest {
                 tapsApproveWithChanges(scrolling = true)
             }
 
-            assertEquals(EventScope.OnlyThis, (decided.single() as ProposalDetails.CalendarEvent).scope)
+            assertEquals(EventScope.OnlyThis, (decided.editedDecision() as ProposalDetails.CalendarEvent).scope)
         }
 
     // ---- Repeat and Ends in the Edit view (slice 4) ---------------------------
 
-    private fun ComposeUiTest.repeating(decided: MutableList<ProposalDetails?>) =
+    private fun ComposeUiTest.repeating(decided: MutableList<ChatSessionAction>) =
         conversationScreen(
             stateNamed("Approving a repeating event"),
-            onDecide = { _, _, edited -> decided += edited },
+            onAction = { decided += it },
         )
 
-    private fun repeatSent(decided: List<ProposalDetails?>): RepeatChange? =
-        (decided.single() as ProposalDetails.CalendarEvent).repeatChange
+    private fun repeatSent(decided: List<ChatSessionAction>): RepeatChange? =
+        (decided.editedDecision() as ProposalDetails.CalendarEvent).repeatChange
 
     /** Canvas: RepeatEdit and RepeatEndsPicker. The fields start on the rule as proposed, counted out underneath. */
     @Test
@@ -1276,7 +1295,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a repeating event being edited WHEN Ends is set to After and stepped up THEN the count is sent`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             repeating(decided)
 
             onConversation {
@@ -1297,7 +1316,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a weekly event being edited WHEN a day chip is ticked THEN the days sent include it`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             repeating(decided)
 
             onConversation {
@@ -1320,7 +1339,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a weekly event being edited WHEN every day is unticked THEN Approve says why and sends nothing`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             repeating(decided)
 
             onConversation {
@@ -1339,7 +1358,7 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a one-off add being edited WHEN Daily is picked THEN it is sent as repeating every day`() =
         runComposeUiTest {
-            val decided = mutableListOf<Triple<String, Boolean, ProposalDetails?>>()
+            val decided = mutableListOf<ChatSessionAction>()
             editing(decided)
 
             onConversation {
@@ -1352,7 +1371,7 @@ class ConversationScreenTest {
                 tapsApproveWithChanges(scrolling = true)
             }
 
-            val sent = decided.single().third as ProposalDetails.CalendarEvent
+            val sent = decided.editedDecision() as ProposalDetails.CalendarEvent
             assertEquals(RepeatChange.To(EventRepeat(every = RepeatEvery.Day)), sent.repeatChange)
         }
 
@@ -1381,10 +1400,10 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a remember over your own memory WHEN drawn THEN it shows what it replaces and offers to stop asking`() =
         runComposeUiTest {
-            val decided = mutableListOf<Triple<String, Boolean, ProposalDetails?>>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Remembering over your own memory"),
-                onDecide = { id, ok, edit -> decided += Triple(id, ok, edit) },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -1397,7 +1416,10 @@ class ConversationScreenTest {
                 tapsApprove()
             }
 
-            assertEquals(listOf(Triple<String, Boolean, ProposalDetails?>("c-1", true, null)), decided)
+            assertEquals(
+                listOf<ChatSessionAction>(ChatSessionAction.Decide("c-1", approved = true, edited = null)),
+                decided,
+            )
         }
 
     /** Canvas: MemRememberOther. Liam's stays: the card says so, and that he will be asked. */
@@ -1416,10 +1438,10 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a remember being edited WHEN Yours is picked THEN Approve with changes sends only whose it is`() =
         runComposeUiTest {
-            val decided = mutableListOf<ProposalDetails?>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Remembering over your own memory"),
-                onDecide = { _, _, edit -> decided += edit },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -1431,7 +1453,7 @@ class ConversationScreenTest {
                 tapsApproveWithChanges(scrolling = true)
             }
 
-            assertEquals(listOf<ProposalDetails?>(ProposalDetails.Memory(content = null, household = false)), decided)
+            assertEquals(ProposalDetails.Memory(content = null, household = false), decided.editedDecision())
         }
 
     /** Kept beside Liam's, it is the household's whatever the switch says, so there is no switch. */
@@ -1452,8 +1474,8 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a forget WHEN drawn THEN it shows the memory with whose and when and asks Keep it or Forget`() =
         runComposeUiTest {
-            val decided = mutableListOf<Pair<String, Boolean>>()
-            conversationScreen(stateNamed("Forgetting a memory"), onDecide = { id, ok, _ -> decided += id to ok })
+            val decided = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Forgetting a memory"), onAction = { decided += it })
 
             onConversation {
                 seesTheForgetCard()
@@ -1467,17 +1489,23 @@ class ConversationScreenTest {
                 tapsKeep()
             }
 
-            assertEquals(listOf("c-1" to true, "c-1" to false), decided)
+            assertEquals(
+                listOf<ChatSessionAction>(
+                    ChatSessionAction.Decide("c-1", approved = true),
+                    ChatSessionAction.Decide("c-1", approved = false),
+                ),
+                decided,
+            )
         }
 
     /** Canvas: MemForgetHeld. Not stored yet: the card says whose answer it waits on, and Forget takes it back. */
     @Test
     fun `GIVEN a forget of a sentence still waiting on Liam WHEN drawn THEN it says it waits on him and asks Keep it or Forget`() =
         runComposeUiTest {
-            val decided = mutableListOf<Pair<String, Boolean>>()
+            val decided = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("Forgetting a sentence still waiting on Liam"),
-                onDecide = { id, ok, _ -> decided += id to ok },
+                onAction = { decided += it },
             )
 
             onConversation {
@@ -1487,7 +1515,7 @@ class ConversationScreenTest {
                 tapsForget()
             }
 
-            assertEquals(listOf("c-1" to true), decided)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Decide("c-1", approved = true)), decided)
         }
 
     // ---- a memory rebuilt from its event (slice 5 wrap-up) -----------------------------------------
@@ -1535,15 +1563,15 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a chat with messages WHEN Secret Mode is tapped THEN it is asked to turn on`() =
         runComposeUiTest {
-            var turnedOn = 0
+            val actions = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 ChatSessionUiState(session = chat, messages = listOf(asked, answered), agentName = "Home Coordinator"),
-                onTurnOnSecret = { turnedOn++ },
+                onAction = { actions += it },
             )
 
             onConversation { turnsSecretModeOn() }
 
-            assertEquals(1, turnedOn)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.TurnOnSecret), actions)
         }
 
     @Test
@@ -1629,12 +1657,12 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a new chat WHEN its OFF pill is tapped THEN it is asked to start secret`() =
         runComposeUiTest {
-            var turnedOn = 0
-            conversationScreen(stateNamed("New chat"), onTurnOnSecret = { turnedOn++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("New chat"), onAction = { actions += it })
 
             onConversation { turnsSecretModeOn() }
 
-            assertEquals(1, turnedOn)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.TurnOnSecret), actions)
         }
 
     @Test
@@ -1655,15 +1683,15 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a new chat set to start secret WHEN its ON pill is tapped THEN it is asked to turn back off`() =
         runComposeUiTest {
-            var tapped = 0
+            val actions = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 stateNamed("New chat").copy(startsSecret = true, secretParts = listOf(SecretPart(from = 0))),
-                onTurnOffSecret = { tapped++ },
+                onAction = { actions += it },
             )
 
             onConversation { turnsSecretModeOff() }
 
-            assertEquals(1, tapped)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.TurnOffSecret), actions)
         }
 
     // ---- Secret Mode off (slice 6, P2) ---------------------------------------
@@ -1709,12 +1737,12 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a secret chat WHEN ON is tapped THEN it is asked to turn off`() =
         runComposeUiTest {
-            var tapped = 0
-            conversationScreen(secretNow, onTurnOffSecret = { tapped++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(secretNow, onAction = { actions += it })
 
             onConversation { turnsSecretModeOff() }
 
-            assertEquals(1, tapped)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.TurnOffSecret), actions)
         }
 
     @Test
@@ -1728,37 +1756,37 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN the sheet asking WHEN Keep secret is tapped THEN the chat is kept secret`() =
         runComposeUiTest {
-            var kept = 0
-            conversationScreen(secretNow.copy(askingToTurnOffSecret = true), onKeepSecret = { kept++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(secretNow.copy(askingToTurnOffSecret = true), onAction = { actions += it })
 
             onConversation { keepsItSecret() }
 
-            assertEquals(1, kept)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.KeepSecret), actions)
         }
 
     @Test
     fun `GIVEN the sheet asking WHEN Turn off is tapped THEN it turns off and asks again next time`() =
         runComposeUiTest {
-            val answers = mutableListOf<Boolean>()
-            conversationScreen(secretNow.copy(askingToTurnOffSecret = true), onConfirmSecretOff = { answers += it })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(secretNow.copy(askingToTurnOffSecret = true), onAction = { actions += it })
 
             onConversation { turnsItOff() }
 
-            assertEquals(listOf(false), answers)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.ConfirmSecretOff(dontAskAgain = false)), actions)
         }
 
     @Test
     fun `GIVEN the sheet asking WHEN Don't ask again is ticked and Turn off tapped THEN it turns off and stops asking`() =
         runComposeUiTest {
-            val answers = mutableListOf<Boolean>()
-            conversationScreen(secretNow.copy(askingToTurnOffSecret = true), onConfirmSecretOff = { answers += it })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(secretNow.copy(askingToTurnOffSecret = true), onAction = { actions += it })
 
             onConversation {
                 ticksDontAskAgain()
                 turnsItOff()
             }
 
-            assertEquals(listOf(true), answers)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.ConfirmSecretOff(dontAskAgain = true)), actions)
         }
 
     @Test
@@ -1796,15 +1824,15 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN a locked secret part WHEN Unlock is tapped THEN the PIN is asked for`() =
         runComposeUiTest {
-            var unlocking = 0
+            val actions = mutableListOf<ChatSessionAction>()
             conversationScreen(
                 turnedOff(asked, answered, withheld(secretAsk), withheld(secretAnswer)),
-                onUnlockSecretPart = { unlocking++ },
+                onAction = { actions += it },
             )
 
             onConversation { unlocksTheSecretPart() }
 
-            assertEquals(1, unlocking)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Unlock), actions)
         }
 
     @Test
@@ -1916,23 +1944,23 @@ class ConversationScreenTest {
     @Test
     fun `GIVEN an offer to go secret WHEN the member makes it secret THEN it is asked for`() =
         runComposeUiTest {
-            var accepted = 0
-            conversationScreen(offering(SecretOffer.Judged), onAcceptSecretOffer = { accepted++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(offering(SecretOffer.Judged), onAction = { actions += it })
 
             onConversation { makesItSecret() }
 
-            assertEquals(1, accepted)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.AcceptSecretOffer), actions)
         }
 
     @Test
     fun `GIVEN an offer to go secret WHEN the member says not now THEN it is declined`() =
         runComposeUiTest {
-            var declined = 0
-            conversationScreen(offering(SecretOffer.Judged), onDeclineSecretOffer = { declined++ })
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(offering(SecretOffer.Judged), onAction = { actions += it })
 
             onConversation { saysNotNow() }
 
-            assertEquals(1, declined)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.DeclineSecretOffer), actions)
         }
 
     @Test

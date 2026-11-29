@@ -3,10 +3,7 @@ package com.homelab.household.app.screens.conversation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -14,6 +11,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.ResultEffect
 import com.homelab.household.app.navigation.CalendarConnected
 import com.homelab.household.app.navigation.SecretChatsUnlocked
+import com.homelab.household.app.util.ObserveEvents
+import com.homelab.household.presentation.chatsession.ChatSessionAction
+import com.homelab.household.presentation.chatsession.ChatSessionEvent
 import com.homelab.household.presentation.chatsession.ChatSessionViewModel
 import com.homelab.household.presentation.profile.ProfileViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -71,63 +71,37 @@ fun ConversationScreen(
         viewModel.onForeground()
         onPauseOrDispose {}
     }
+    // The ways out of the chat, each a tap the ViewModel turned into navigation.
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            ChatSessionEvent.Back -> onBack()
+            ChatSessionEvent.ConnectCalendar -> onConnectCalendar()
+            ChatSessionEvent.AllMemories -> onAllMemories()
+            is ChatSessionEvent.UnlockSecretChats -> onUnlockSecretChats(event.thenSend)
+        }
+    }
 
     // All secret and locked: its own screen, never the new-chat one, with nothing to type into.
     if (state.isLocked) {
-        LockedChatContent(
-            state = state,
-            onUnlock = { onUnlockSecretChats(false) },
-            onBack = onBack,
-            onTurnOnSecret = { viewModel.toggleSecret(true) },
-            onTurnOffSecret = viewModel::secretPillTapped,
-            onKeepSecret = viewModel::keepSecret,
-            onConfirmSecretOff = viewModel::turnOffSecret,
-            modifier = modifier,
-        )
+        LockedChatContent(state = state, onAction = viewModel::onAction, modifier = modifier)
         return
     }
 
     // "Remembered from this chat". Closing it recounts the quiet line, since answers inside change it.
-    var lookingOver by rememberSaveable { mutableStateOf(false) }
     val lookedOverSession = state.session?.id
-    if (lookingOver && lookedOverSession != null) {
+    if (state.lookingOver && lookedOverSession != null) {
         LookedOverSheet(
             sessionId = lookedOverSession,
-            onDismiss = {
-                lookingOver = false
-                viewModel.refreshLookedOver()
-            },
-            onAllMemories = {
-                lookingOver = false
-                onAllMemories()
-            },
+            onDismiss = { viewModel.onAction(ChatSessionAction.CloseLookedOver) },
+            onAllMemories = { viewModel.onAction(ChatSessionAction.AllMemories) },
         )
     }
 
     ConversationContent(
         state = state,
-        onComposerTextChange = viewModel::composerTextChanged,
-        onSend = viewModel::sendMessage,
-        onRetry = viewModel::sendMessage,
-        onTryAgain = viewModel::regenerate,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         memberName = profile.member?.fullName.orEmpty(),
-        onSelectAgent = viewModel::selectAgent,
-        onRetryAgents = viewModel::retryAgents,
-        onDecide = viewModel::decide,
-        onConnectCalendar = onConnectCalendar,
-        onApproveAutomatically = viewModel::approveAutomatically,
-        onUndoAutomatic = viewModel::undoAutomatic,
-        onLookedOver = { lookingOver = true },
-        onTurnOnSecret = { viewModel.toggleSecret(true) },
-        onAcceptSecretOffer = viewModel::acceptSecretOffer,
-        onDeclineSecretOffer = viewModel::declineSecretOffer,
-        onTurnOffSecret = viewModel::secretPillTapped,
-        onKeepSecret = viewModel::keepSecret,
-        onConfirmSecretOff = viewModel::turnOffSecret,
-        onUnlockSecretPart = { onUnlockSecretChats(false) },
-        memoryAge = viewModel::memoryAge,
-        eventTime = viewModel::eventTime,
+        cardTimes = viewModel.cardTimes,
         modifier = modifier,
     )
 }

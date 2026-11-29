@@ -65,9 +65,10 @@ import com.homelab.household.app.screens.memories.words
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
-import com.homelab.household.domain.model.HeldFactAnswer
+import com.homelab.household.app.util.ObserveEvents
 import com.homelab.household.domain.model.MemoryScope
-import com.homelab.household.domain.model.ProposalAnswer
+import com.homelab.household.presentation.memories.LookedOverAction
+import com.homelab.household.presentation.memories.LookedOverEvent
 import com.homelab.household.presentation.memories.LookedOverUiState
 import com.homelab.household.presentation.memories.LookedOverViewModel
 import com.homelab.household.presentation.memories.MemoriesStatus
@@ -93,6 +94,11 @@ fun LookedOverSheet(
     val viewModel: LookedOverViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(sessionId) { viewModel.open(sessionId) }
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            LookedOverEvent.AllMemories -> onAllMemories()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -103,17 +109,7 @@ fun LookedOverSheet(
         contentColor = HearthTheme.colors.textPrimary,
         dragHandle = { BottomSheetDefaults.DragHandle(color = HearthTheme.colors.outline) },
     ) {
-        LookedOverSheetContent(
-            state = state,
-            onAnswer = viewModel::onAnswer,
-            onUndo = viewModel::onUndo,
-            onRemove = viewModel::onRemove,
-            onRestore = viewModel::onRestore,
-            onRetry = viewModel::retry,
-            onAllMemories = onAllMemories,
-            onHeldAnswer = viewModel::onHeldAnswer,
-            onHeldUndo = viewModel::onHeldUndo,
-        )
+        LookedOverSheetContent(state = state, onAction = viewModel::onAction)
     }
 }
 
@@ -121,20 +117,14 @@ fun LookedOverSheet(
  * The sheet's insides: this chat's facts not saved yet, then changes to check, answered in place; those waiting for someone else; and what
  * was remembered, each with ✕. Its cards don't name the chat: it is the one already open.
  *
- * Stateless — [LookedOverSheet] owns the ViewModel.
+ * Stateless — [LookedOverSheet] owns the ViewModel. Everything the member does goes to it as one
+ * [LookedOverAction].
  */
 @Composable
 fun LookedOverSheetContent(
     state: LookedOverUiState,
-    onAnswer: (String, ProposalAnswer) -> Unit,
-    onUndo: (String) -> Unit,
-    onRemove: (String) -> Unit,
-    onRestore: (String) -> Unit,
-    onRetry: () -> Unit,
-    onAllMemories: () -> Unit,
+    onAction: (LookedOverAction) -> Unit,
     modifier: Modifier = Modifier,
-    onHeldAnswer: (String, HeldFactAnswer) -> Unit = { _, _ -> },
-    onHeldUndo: (String) -> Unit = {},
 ) {
     val spacing = HearthTheme.spacing
     // A plain scrolling column, not a lazy list: the sheet sizes itself to what it holds, and a lazy
@@ -156,7 +146,10 @@ fun LookedOverSheetContent(
             }
 
             MemoriesStatus.Unreachable, MemoriesStatus.Failed -> {
-                SheetFailed(unreachable = state.status == MemoriesStatus.Unreachable, onRetry)
+                SheetFailed(
+                    unreachable = state.status == MemoriesStatus.Unreachable,
+                    onRetry = { onAction(LookedOverAction.Retry) },
+                )
             }
 
             MemoriesStatus.Ready -> {
@@ -174,8 +167,8 @@ fun LookedOverSheetContent(
                         key(row.fact.id) {
                             HeldCard(
                                 row = row,
-                                onAnswer = { answer -> onHeldAnswer(row.fact.id, answer) },
-                                onUndo = { onHeldUndo(row.fact.id) },
+                                onAnswer = { answer -> onAction(LookedOverAction.HeldAnswer(row.fact.id, answer)) },
+                                onUndo = { onAction(LookedOverAction.HeldUndo(row.fact.id)) },
                                 showSource = false,
                             )
                         }
@@ -187,8 +180,8 @@ fun LookedOverSheetContent(
                         key(row.card.id) {
                             ChangeCard(
                                 row = row,
-                                onAnswer = { answer -> onAnswer(row.card.id, answer) },
-                                onUndo = { onUndo(row.card.id) },
+                                onAnswer = { answer -> onAction(LookedOverAction.Answer(row.card.id, answer)) },
+                                onUndo = { onAction(LookedOverAction.Undo(row.card.id)) },
                                 showSource = false,
                             )
                         }
@@ -205,14 +198,14 @@ fun LookedOverSheetContent(
                     state.remembered.forEach { row ->
                         key(row.item.id) {
                             if (row.removed) {
-                                RemovedRow(row = row, onUndo = { onRestore(row.item.id) })
+                                RemovedRow(row = row, onUndo = { onAction(LookedOverAction.Restore(row.item.id)) })
                             } else {
-                                RememberedRow(row = row, onRemove = { onRemove(row.item.id) })
+                                RememberedRow(row = row, onRemove = { onAction(LookedOverAction.Remove(row.item.id)) })
                             }
                         }
                     }
                 }
-                AllMemoriesLink(onClick = onAllMemories)
+                AllMemoriesLink(onClick = { onAction(LookedOverAction.AllMemories) })
             }
         }
     }
@@ -339,12 +332,7 @@ private fun LookedOverSheetContentPreview(
     HearthTheme {
         LookedOverSheetContent(
             state = state,
-            onAnswer = { _, _ -> },
-            onUndo = {},
-            onRemove = {},
-            onRestore = {},
-            onRetry = {},
-            onAllMemories = {},
+            onAction = {},
         )
     }
 }

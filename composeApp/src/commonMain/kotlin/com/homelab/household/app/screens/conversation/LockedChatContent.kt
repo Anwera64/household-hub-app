@@ -30,6 +30,7 @@ import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.domain.model.ConversationSession
+import com.homelab.household.presentation.chatsession.ChatSessionAction
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import org.jetbrains.compose.resources.stringResource
 
@@ -41,29 +42,23 @@ import org.jetbrains.compose.resources.stringResource
  * The pill still turns Secret Mode off: the hub allows that without the unlock. A chat read whole
  * by an older hub has no session to name, and is secret all the same.
  *
- * Stateless — [ConversationScreen] owns the ViewModel.
+ * Stateless — [ConversationScreen] owns the ViewModel, and takes the chat's [ChatSessionAction]s.
  */
 @Composable
 fun LockedChatContent(
     state: ChatSessionUiState,
-    onUnlock: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (ChatSessionAction) -> Unit,
     modifier: Modifier = Modifier,
-    /** The header's OFF pill, after Secret Mode was turned off while locked. */
-    onTurnOnSecret: () -> Unit = {},
-    /** The header's ON pill: turn Secret Mode off, after the sheet unless the member said not to ask. */
-    onTurnOffSecret: () -> Unit = {},
-    /** "Keep secret" on that sheet, or the sheet dismissed. */
-    onKeepSecret: () -> Unit = {},
-    /** "Turn off" on that sheet, with whether "Don't ask again" was ticked. */
-    onConfirmSecretOff: (dontAskAgain: Boolean) -> Unit = {},
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
     val spacing = HearthTheme.spacing
 
     if (state.askingToTurnOffSecret) {
-        SecretOffSheet(onKeep = onKeepSecret, onTurnOff = onConfirmSecretOff)
+        SecretOffSheet(
+            onKeep = { onAction(ChatSessionAction.KeepSecret) },
+            onTurnOff = { dontAskAgain -> onAction(ChatSessionAction.ConfirmSecretOff(dontAskAgain)) },
+        )
     }
 
     HearthScaffold(
@@ -72,9 +67,7 @@ fun LockedChatContent(
             ConversationTopBar(
                 state = state,
                 secret = state.session?.isSecret ?: true,
-                onBack = onBack,
-                onTurnOnSecret = onTurnOnSecret,
-                onTurnOffSecret = onTurnOffSecret,
+                onAction = onAction,
             )
         },
         gutter = spacing.none,
@@ -110,7 +103,7 @@ fun LockedChatContent(
             }
             PrimaryButton(
                 text = stringResource(Res.string.secret_part_unlock),
-                onClick = onUnlock,
+                onClick = { onAction(ChatSessionAction.Unlock) },
                 icon = HearthIcon.SecretOpen,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -153,8 +146,7 @@ private fun LockedChatContentPreview() {
                     agentAvatar = "🏡",
                     isLocked = true,
                 ),
-            onUnlock = {},
-            onBack = {},
+            onAction = {},
         )
     }
 }

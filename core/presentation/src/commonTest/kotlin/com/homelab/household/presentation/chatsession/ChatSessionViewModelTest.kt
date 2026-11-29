@@ -249,7 +249,7 @@ class ChatSessionViewModelTest {
                 at = kotlin.time.Instant.parse("2026-10-16T12:05:00Z"),
             )
             everySuspend { getSessionUseCase("s-1") } returns Pair(session.copy(lookedOver = answered), messages)
-            viewModel.refreshLookedOver()
+            viewModel.onAction(ChatSessionAction.CloseLookedOver)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -280,7 +280,7 @@ class ChatSessionViewModelTest {
                     )
                 }
 
-            viewModel.sendMessage("How are you?")
+            viewModel.onAction(ChatSessionAction.Send("How are you?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -349,7 +349,7 @@ class ChatSessionViewModelTest {
                     ),
                 )
 
-            viewModel.sendMessage("Dinner Saturday?")
+            viewModel.onAction(ChatSessionAction.Send("Dinner Saturday?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -373,9 +373,9 @@ class ChatSessionViewModelTest {
     fun `GIVEN a waiting card WHEN Send is tapped THEN nothing is sent and the text stays and the hold line shows`() =
         runTest(testDispatcher) {
             openPaused(dinner)
-            viewModel.composerTextChanged("Also lunch?")
+            viewModel.onAction(ChatSessionAction.ComposerTextChanged("Also lunch?"))
 
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -389,7 +389,7 @@ class ChatSessionViewModelTest {
     fun `GIVEN a waiting card WHEN it is approved THEN the same answer carries on to its end`() =
         runTest(testDispatcher) {
             openPaused(dinner)
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             val done =
                 listOf(
                     AnswerPart.Text("I can add it now."),
@@ -419,7 +419,7 @@ class ChatSessionViewModelTest {
                     ),
                 )
 
-            viewModel.decide("c1", approved = true)
+            viewModel.onAction(ChatSessionAction.Decide("c1", approved = true))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -446,7 +446,7 @@ class ChatSessionViewModelTest {
                     awaitCancellation()
                 }
 
-            viewModel.decide("c1", approved = false)
+            viewModel.onAction(ChatSessionAction.Decide("c1", approved = false))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -482,7 +482,7 @@ class ChatSessionViewModelTest {
                     awaitCancellation()
                 }
 
-            viewModel.decide("c1", approved = true, edited = edit)
+            viewModel.onAction(ChatSessionAction.Decide("c1", approved = true, edited = edit))
             advanceUntilIdle()
 
             verify { decideToolProposalUseCase("s-1", "c1", true, edit) }
@@ -512,7 +512,7 @@ class ChatSessionViewModelTest {
                     ),
                 )
 
-            viewModel.decide("c1", approved = true)
+            viewModel.onAction(ChatSessionAction.Decide("c1", approved = true))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -537,7 +537,7 @@ class ChatSessionViewModelTest {
                     listOf(question, pausedAnswer(dinner)),
                 )
 
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -611,7 +611,7 @@ class ChatSessionViewModelTest {
     fun `GIVEN a chat with Secret Mode on and words in the composer WHEN secret chats lock THEN the composer is empty`() =
         runTest(testDispatcher) {
             openStartedSecret()
-            viewModel.composerTextChanged("And the flowers?")
+            viewModel.onAction(ChatSessionAction.ComposerTextChanged("And the flowers?"))
 
             secretLocks.emit(Unit)
             advanceUntilIdle()
@@ -675,7 +675,7 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", "And the cake?", any()) } returns answer
             viewModel.loadSession("s-1")
             advanceUntilIdle()
-            viewModel.sendMessage("And the cake?")
+            viewModel.onAction(ChatSessionAction.Send("And the cake?"))
             advanceUntilIdle()
 
             secretLocks.emit(Unit)
@@ -714,7 +714,7 @@ class ChatSessionViewModelTest {
             viewModel.loadSession("s-1")
             advanceUntilIdle()
 
-            viewModel.toggleSecret(true)
+            viewModel.onAction(ChatSessionAction.TurnOnSecret)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -731,7 +731,7 @@ class ChatSessionViewModelTest {
     private fun TestScope.answeredPrivately(done: ChatStreamEvent.Done) {
         loadedSession()
         every { streamChatTurnUseCase("s-1", any(), any()) } returns flowOf(done)
-        viewModel.sendMessage("Don't tell Liam")
+        viewModel.onAction(ChatSessionAction.Send("Don't tell Liam"))
         advanceUntilIdle()
     }
 
@@ -760,7 +760,7 @@ class ChatSessionViewModelTest {
             advanceUntilIdle()
             every { streamChatTurnUseCase("s-1", any(), any()) } returns flowOf(offered.copy(suggestSecretMode = false))
 
-            viewModel.sendMessage("Plan his birthday")
+            viewModel.onAction(ChatSessionAction.Send("Plan his birthday"))
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.messages.first { it.role == MessageRole.USER }.isPrivate)
@@ -797,7 +797,7 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.ToolExecuting(HubTool.OFFER_SECRET_MODE))
 
-            viewModel.sendMessage("Liam can't find out")
+            viewModel.onAction(ChatSessionAction.Send("Liam can't find out"))
             advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.activeTool)
@@ -810,7 +810,7 @@ class ChatSessionViewModelTest {
             everySuspend { toggleSecretModeUseCase("s-1", true) } returns
                 ConversationSession(id = "s-1", userId = "u-1", isSecret = true)
 
-            viewModel.acceptSecretOffer()
+            viewModel.onAction(ChatSessionAction.AcceptSecretOffer)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -825,7 +825,7 @@ class ChatSessionViewModelTest {
             answeredPrivately(offered)
             everySuspend { declineSecretOfferUseCase("s-1") } returns Unit
 
-            viewModel.declineSecretOffer()
+            viewModel.onAction(ChatSessionAction.DeclineSecretOffer)
             advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.secretOffer)
@@ -838,7 +838,7 @@ class ChatSessionViewModelTest {
             answeredPrivately(offered)
             every { streamChatTurnUseCase("s-1", any(), any()) } returns flowOf()
 
-            viewModel.sendMessage("Anyway, what's for dinner?")
+            viewModel.onAction(ChatSessionAction.Send("Anyway, what's for dinner?"))
             advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.secretOffer)
@@ -886,7 +886,7 @@ class ChatSessionViewModelTest {
     /** [openLockedUnderTheMember], with the send already refused. */
     private fun TestScope.refusedAsLocked() {
         openLockedUnderTheMember()
-        viewModel.sendMessage("Also lunch?")
+        viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
         advanceUntilIdle()
         every { streamChatTurnUseCase("s-1", "Also lunch?", any()) } returns
             flowOf(ChatStreamEvent.Done(messageId = "m-3", assistantContent = "Soup."))
@@ -897,7 +897,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             openLockedUnderTheMember()
 
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -977,7 +977,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             openClosedOnThePhone()
 
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -991,7 +991,7 @@ class ChatSessionViewModelTest {
     fun `GIVEN a send held for the PIN WHEN the PIN opens secret chats to send THEN the chat is read again and the message sent once`() =
         runTest(testDispatcher) {
             openClosedOnThePhone()
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             advanceUntilIdle()
             phoneOpensChat = true
 
@@ -1015,7 +1015,7 @@ class ChatSessionViewModelTest {
             viewModel.loadSession("s-1")
             advanceUntilIdle()
 
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.askingForPinToSend)
@@ -1031,8 +1031,8 @@ class ChatSessionViewModelTest {
             viewModel.loadSession("s-1")
             advanceUntilIdle()
 
-            viewModel.composerTextChanged("Also lunch?")
-            viewModel.sendMessage("Also lunch?")
+            viewModel.onAction(ChatSessionAction.ComposerTextChanged("Also lunch?"))
+            viewModel.onAction(ChatSessionAction.Send("Also lunch?"))
             advanceUntilIdle()
 
             assertEquals(2, memberInputs)
@@ -1058,7 +1058,7 @@ class ChatSessionViewModelTest {
             openSecretChat()
             everySuspend { asksBeforeSecretOff() } returns true
 
-            viewModel.secretPillTapped()
+            viewModel.onAction(ChatSessionAction.TurnOffSecret)
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value.askingToTurnOffSecret)
@@ -1072,7 +1072,7 @@ class ChatSessionViewModelTest {
             everySuspend { asksBeforeSecretOff() } returns false
             everySuspend { toggleSecretModeUseCase("s-1", false) } returns secretChat.copy(isSecret = false)
 
-            viewModel.secretPillTapped()
+            viewModel.onAction(ChatSessionAction.TurnOffSecret)
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.askingToTurnOffSecret)
@@ -1084,10 +1084,10 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             openSecretChat()
             everySuspend { asksBeforeSecretOff() } returns true
-            viewModel.secretPillTapped()
+            viewModel.onAction(ChatSessionAction.TurnOffSecret)
             advanceUntilIdle()
 
-            viewModel.keepSecret()
+            viewModel.onAction(ChatSessionAction.KeepSecret)
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.askingToTurnOffSecret)
@@ -1101,10 +1101,10 @@ class ChatSessionViewModelTest {
             openSecretChat()
             everySuspend { asksBeforeSecretOff() } returns true
             everySuspend { toggleSecretModeUseCase("s-1", false) } returns secretChat.copy(isSecret = false)
-            viewModel.secretPillTapped()
+            viewModel.onAction(ChatSessionAction.TurnOffSecret)
             advanceUntilIdle()
 
-            viewModel.turnOffSecret(dontAskAgain = false)
+            viewModel.onAction(ChatSessionAction.ConfirmSecretOff(dontAskAgain = false))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1119,10 +1119,10 @@ class ChatSessionViewModelTest {
             openSecretChat()
             everySuspend { asksBeforeSecretOff() } returns true
             everySuspend { toggleSecretModeUseCase("s-1", false) } returns secretChat.copy(isSecret = false)
-            viewModel.secretPillTapped()
+            viewModel.onAction(ChatSessionAction.TurnOffSecret)
             advanceUntilIdle()
 
-            viewModel.turnOffSecret(dontAskAgain = true)
+            viewModel.onAction(ChatSessionAction.ConfirmSecretOff(dontAskAgain = true))
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.exactly(1)) { stopAskingBeforeSecretOff() }
@@ -1134,7 +1134,7 @@ class ChatSessionViewModelTest {
             openSecretChat()
             everySuspend { toggleSecretModeUseCase("s-1", false) } returns secretChat.copy(isSecret = false)
 
-            viewModel.turnOffSecret(dontAskAgain = false)
+            viewModel.onAction(ChatSessionAction.ConfirmSecretOff(dontAskAgain = false))
             advanceUntilIdle()
 
             assertEquals(listOf(SecretPart(from = 1, until = 2)), viewModel.uiState.value.secretParts)
@@ -1149,10 +1149,10 @@ class ChatSessionViewModelTest {
             everySuspend { toggleSecretModeUseCase("s-1", false) } returns ordinary
             viewModel.loadSession("s-1")
             advanceUntilIdle()
-            viewModel.toggleSecret(true)
+            viewModel.onAction(ChatSessionAction.TurnOnSecret)
             advanceUntilIdle()
 
-            viewModel.turnOffSecret(dontAskAgain = false)
+            viewModel.onAction(ChatSessionAction.ConfirmSecretOff(dontAskAgain = false))
             advanceUntilIdle()
 
             assertEquals(emptyList(), viewModel.uiState.value.secretParts)
@@ -1254,9 +1254,9 @@ class ChatSessionViewModelTest {
             everySuspend { toggleSecretModeUseCase("s-1", false) } returns secretChat.copy(isSecret = false)
             viewModel.loadSession("s-1")
             advanceUntilIdle()
-            viewModel.sendMessage(said.content)
+            viewModel.onAction(ChatSessionAction.Send(said.content))
             advanceUntilIdle()
-            viewModel.turnOffSecret(dontAskAgain = false)
+            viewModel.onAction(ChatSessionAction.ConfirmSecretOff(dontAskAgain = false))
             advanceUntilIdle()
 
             secretLocks.emit(Unit)
@@ -1295,7 +1295,7 @@ class ChatSessionViewModelTest {
             approvedTurn("c1")
             settingsSave()
 
-            viewModel.approveAutomatically("c1")
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c1"))
             advanceUntilIdle()
 
             verifySuspend { setToolApprovalUseCase("calendar_write", ToolAction.Create, true) }
@@ -1336,7 +1336,7 @@ class ChatSessionViewModelTest {
             openPaused(dinner)
             approvedTurn("c1")
 
-            viewModel.approveAutomatically("c1")
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c1"))
             advanceUntilIdle()
 
             val settings = WhenAgentsActViewModel({ hub.approvals }, setToolApprovalUseCase)
@@ -1360,7 +1360,7 @@ class ChatSessionViewModelTest {
                 }
             openPaused(dinner)
             approvedTurn("c1")
-            viewModel.approveAutomatically("c1")
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c1"))
             advanceUntilIdle()
             val settings = WhenAgentsActViewModel({ hub.approvals }, setToolApprovalUseCase)
             advanceUntilIdle()
@@ -1384,10 +1384,10 @@ class ChatSessionViewModelTest {
             openPaused(dinner)
             approvedTurn("c1")
             settingsSave()
-            viewModel.approveAutomatically("c1")
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c1"))
             advanceUntilIdle()
 
-            viewModel.undoAutomatic()
+            viewModel.onAction(ChatSessionAction.UndoAutomatic)
             advanceUntilIdle()
 
             verifySuspend { setToolApprovalUseCase("calendar_write", ToolAction.Create, false) }
@@ -1401,7 +1401,7 @@ class ChatSessionViewModelTest {
             approvedTurn("c1")
             everySuspend { setToolApprovalUseCase(any(), any(), any()) } throws ServerOfflineException("offline")
 
-            viewModel.approveAutomatically("c1")
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c1"))
             advanceUntilIdle()
 
             verify { decideToolProposalUseCase("s-1", "c1", true, null) }
@@ -1414,7 +1414,7 @@ class ChatSessionViewModelTest {
             openPaused(removal)
             approvedTurn("c3")
 
-            viewModel.approveAutomatically("c3")
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c3"))
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.not) { setToolApprovalUseCase(any(), any(), any()) }
@@ -1428,12 +1428,12 @@ class ChatSessionViewModelTest {
             openPaused(dinner)
             approvedTurn("c1")
             settingsSave()
-            viewModel.approveAutomatically("c1")
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c1"))
             advanceUntilIdle()
             assertNotNull(viewModel.uiState.value.madeAutomatic)
             every { streamChatTurnUseCase("s-1", "Thanks", any()) } returns flow { awaitCancellation() }
 
-            viewModel.sendMessage("Thanks")
+            viewModel.onAction(ChatSessionAction.Send("Thanks"))
             advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.madeAutomatic)
@@ -1456,7 +1456,7 @@ class ChatSessionViewModelTest {
                     awaitCancellation()
                 }
 
-            viewModel.sendMessage("Add the cutoff")
+            viewModel.onAction(ChatSessionAction.Send("Add the cutoff"))
             advanceUntilIdle()
 
             assertEquals(
@@ -1499,9 +1499,9 @@ class ChatSessionViewModelTest {
 
             // Each turn is let finish: the composer will not take a second message while one
             // is being answered, which is the point of `canSend`.
-            viewModel.sendMessage("First message")
+            viewModel.onAction(ChatSessionAction.Send("First message"))
             advanceUntilIdle()
-            viewModel.sendMessage("Second message")
+            viewModel.onAction(ChatSessionAction.Send("Second message"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1542,7 +1542,7 @@ class ChatSessionViewModelTest {
 
             val sends = 50
             repeat(sends) {
-                viewModel.sendMessage("Message $it")
+                viewModel.onAction(ChatSessionAction.Send("Message $it"))
                 advanceUntilIdle()
             }
 
@@ -1571,7 +1571,7 @@ class ChatSessionViewModelTest {
                     throw ServerOfflineException("Network unavailable")
                 }
 
-            viewModel.sendMessage("Offline test")
+            viewModel.onAction(ChatSessionAction.Send("Offline test"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1594,7 +1594,7 @@ class ChatSessionViewModelTest {
                     throw RuntimeException("Internal error")
                 }
 
-            viewModel.sendMessage("General test")
+            viewModel.onAction(ChatSessionAction.Send("General test"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1621,7 +1621,7 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flow { throw ServerOfflineException("Network unavailable") }
 
-            viewModel.sendMessage("Did this arrive?")
+            viewModel.onAction(ChatSessionAction.Send("Did this arrive?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1641,7 +1641,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Reconnecting,
                 )
 
-            viewModel.sendMessage("What's left before Friday?")
+            viewModel.onAction(ChatSessionAction.Send("What's left before Friday?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1666,7 +1666,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.StillWorking,
                 )
 
-            viewModel.sendMessage("What's left before Friday?")
+            viewModel.onAction(ChatSessionAction.Send("What's left before Friday?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1687,7 +1687,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.TurnFailed(),
                 )
 
-            viewModel.sendMessage("Plan meals for the week")
+            viewModel.onAction(ChatSessionAction.Send("Plan meals for the week"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1710,7 +1710,7 @@ class ChatSessionViewModelTest {
                 )
             every { resumeTurnUseCase("s-1", any()) } returns
                 flowOf(ChatStreamEvent.Reconnecting, ChatStreamEvent.Delta("lo"))
-            viewModel.sendMessage("Say hello")
+            viewModel.onAction(ChatSessionAction.Send("Say hello"))
             advanceUntilIdle()
 
             viewModel.onForeground()
@@ -1736,7 +1736,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Delta("lo"),
                     ChatStreamEvent.Done(messageId = "m2", assistantContent = "Hello", agentName = "Assistant"),
                 )
-            viewModel.sendMessage("Say hello")
+            viewModel.onAction(ChatSessionAction.Send("Say hello"))
             advanceUntilIdle()
 
             viewModel.onForeground()
@@ -1760,7 +1760,7 @@ class ChatSessionViewModelTest {
                     awaitCancellation()
                 }
             every { resumeTurnUseCase("s-1", any()) } returns flowOf(ChatStreamEvent.Delta("lo"))
-            viewModel.sendMessage("Say hello")
+            viewModel.onAction(ChatSessionAction.Send("Say hello"))
             advanceUntilIdle()
 
             viewModel.onForeground()
@@ -1875,7 +1875,7 @@ class ChatSessionViewModelTest {
             loadedSession()
             every { streamChatTurnUseCase("s-1", any(), any()) } returns flowOf(ChatStreamEvent.Accepted)
 
-            viewModel.sendMessage("What is on tomorrow?")
+            viewModel.onAction(ChatSessionAction.Send("What is on tomorrow?"))
             advanceUntilIdle()
 
             // Not at the end of the answer, which may be a minute away: the receipt says so now.
@@ -1894,7 +1894,7 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.Reasoning("Okay, the user "), ChatStreamEvent.Reasoning("wants tomorrow."))
 
-            viewModel.sendMessage("What is on tomorrow?")
+            viewModel.onAction(ChatSessionAction.Send("What is on tomorrow?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -1915,7 +1915,7 @@ class ChatSessionViewModelTest {
     private fun TestScope.sendWhileWaking(vararg after: ChatStreamEvent): ChatSessionUiState {
         loadedSession()
         every { streamChatTurnUseCase("s-1", any(), any()) } returns wakingThen(*after)
-        viewModel.sendMessage("What is on this week?")
+        viewModel.onAction(ChatSessionAction.Send("What is on this week?"))
         advanceUntilIdle()
         return viewModel.uiState.value
     }
@@ -1971,7 +1971,7 @@ class ChatSessionViewModelTest {
                     throw RuntimeException("Connection reset")
                 }
 
-            viewModel.sendMessage("What is on this week?")
+            viewModel.onAction(ChatSessionAction.Send("What is on this week?"))
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.isWakingUp)
@@ -1991,7 +1991,7 @@ class ChatSessionViewModelTest {
                     awaitCancellation()
                 }
 
-            viewModel.decide("c1", approved = true)
+            viewModel.onAction(ChatSessionAction.Decide("c1", approved = true))
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value.isWakingUp)
@@ -2004,7 +2004,7 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.ToolExecuting("calendar_read"))
 
-            viewModel.sendMessage("What is on tomorrow?")
+            viewModel.onAction(ChatSessionAction.Send("What is on tomorrow?"))
             advanceUntilIdle()
 
             assertEquals("calendar_read", viewModel.uiState.value.activeTool)
@@ -2017,7 +2017,7 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.ToolExecuting("calendar_write", action = ToolAction.Delete))
 
-            viewModel.sendMessage("Cancel the print shop thing")
+            viewModel.onAction(ChatSessionAction.Send("Cancel the print shop thing"))
             advanceUntilIdle()
 
             assertEquals("calendar_write", viewModel.uiState.value.activeTool)
@@ -2035,7 +2035,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.ToolExecuting("calendar_read"),
                 )
 
-            viewModel.sendMessage("Cancel it and tell me what's left")
+            viewModel.onAction(ChatSessionAction.Send("Cancel it and tell me what's left"))
             advanceUntilIdle()
 
             assertEquals("calendar_read", viewModel.uiState.value.activeTool)
@@ -2054,7 +2054,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.ToolResult("searxng_search", success = false, error = "offline"),
                 )
 
-            viewModel.sendMessage("What is on tomorrow?")
+            viewModel.onAction(ChatSessionAction.Send("What is on tomorrow?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2082,7 +2082,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.ToolResult("read_page", success = false, summary = blocked),
                 )
 
-            viewModel.sendMessage("Dinner near Gràcia?")
+            viewModel.onAction(ChatSessionAction.Send("Dinner near Gràcia?"))
             advanceUntilIdle()
 
             assertEquals(
@@ -2106,7 +2106,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Delta("dry."),
                 )
 
-            viewModel.sendMessage("Will Saturday stay dry?")
+            viewModel.onAction(ChatSessionAction.Send("Will Saturday stay dry?"))
             advanceUntilIdle()
 
             assertEquals(
@@ -2136,7 +2136,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Delta("Saturday is free; shall I add it?"),
                 )
 
-            viewModel.sendMessage("Put the jeweller in on Saturday")
+            viewModel.onAction(ChatSessionAction.Send("Put the jeweller in on Saturday"))
             advanceUntilIdle()
 
             assertEquals(
@@ -2160,7 +2160,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Delta("Shall I add it?"),
                 )
 
-            viewModel.sendMessage("Put the jeweller in on Saturday")
+            viewModel.onAction(ChatSessionAction.Send("Put the jeweller in on Saturday"))
             advanceUntilIdle()
 
             assertEquals("Shall I add it?", viewModel.uiState.value.streamingMessage)
@@ -2185,7 +2185,7 @@ class ChatSessionViewModelTest {
                     emit(ChatStreamEvent.Delta("Two things."))
                 }
 
-            viewModel.sendMessage("What is on tomorrow?")
+            viewModel.onAction(ChatSessionAction.Send("What is on tomorrow?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2214,7 +2214,7 @@ class ChatSessionViewModelTest {
                     awaitCancellation()
                 }
 
-            viewModel.sendMessage("Will Saturday stay dry?")
+            viewModel.onAction(ChatSessionAction.Send("Will Saturday stay dry?"))
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value.isWaitingForWords)
@@ -2233,7 +2233,7 @@ class ChatSessionViewModelTest {
                     awaitCancellation()
                 }
 
-            viewModel.sendMessage("Will Saturday stay dry?")
+            viewModel.onAction(ChatSessionAction.Send("Will Saturday stay dry?"))
             advanceUntilIdle()
 
             assertFalse(viewModel.uiState.value.isWaitingForWords)
@@ -2251,7 +2251,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Done(messageId = "m-2", assistantContent = "A light day."),
                 )
 
-            viewModel.sendMessage("What is on tomorrow?")
+            viewModel.onAction(ChatSessionAction.Send("What is on tomorrow?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2277,7 +2277,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Done(messageId = "m-2", assistantContent = "A light day.", parts = saved),
                 )
 
-            viewModel.sendMessage("What is on tomorrow?")
+            viewModel.onAction(ChatSessionAction.Send("What is on tomorrow?"))
             advanceUntilIdle()
 
             assertEquals(
@@ -2306,7 +2306,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.ToolResult("web_search", success = true),
                     ChatStreamEvent.Delta("Dry."),
                 )
-            viewModel.sendMessage("Will Saturday stay dry?")
+            viewModel.onAction(ChatSessionAction.Send("Will Saturday stay dry?"))
             advanceUntilIdle()
 
             viewModel.onForeground()
@@ -2330,10 +2330,10 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.TurnFailed(),
                 )
             every { streamChatTurnUseCase("s-1", "Second", any()) } returns flowOf(ChatStreamEvent.Accepted)
-            viewModel.sendMessage("First")
+            viewModel.onAction(ChatSessionAction.Send("First"))
             advanceUntilIdle()
 
-            viewModel.sendMessage("Second")
+            viewModel.onAction(ChatSessionAction.Send("Second"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2355,7 +2355,7 @@ class ChatSessionViewModelTest {
             loadedSession()
             every { streamChatTurnUseCase("s-1", any(), any()) } returns flowOf(ChatStreamEvent.TurnFailed())
 
-            viewModel.sendMessage("What's left before Friday?")
+            viewModel.onAction(ChatSessionAction.Send("What's left before Friday?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2370,7 +2370,7 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.TurnFailed(TurnFailureReason.AgentUnavailable))
 
-            viewModel.sendMessage("What's left before Friday?")
+            viewModel.onAction(ChatSessionAction.Send("What's left before Friday?"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2384,11 +2384,11 @@ class ChatSessionViewModelTest {
             loadedSession()
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.TurnFailed(TurnFailureReason.AgentUnavailable))
-            viewModel.sendMessage("What's left before Friday?")
+            viewModel.onAction(ChatSessionAction.Send("What's left before Friday?"))
             advanceUntilIdle()
             every { regenerateAnswerUseCase("s-1", any()) } returns flowOf(ChatStreamEvent.Delta("Two things"))
 
-            viewModel.regenerate()
+            viewModel.onAction(ChatSessionAction.TryAgain)
             advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.failureReason)
@@ -2399,10 +2399,10 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             loadedSession()
             every { streamChatTurnUseCase("s-1", any(), any()) } returns flowOf(ChatStreamEvent.TurnFailed())
-            viewModel.sendMessage("The first one")
+            viewModel.onAction(ChatSessionAction.Send("The first one"))
             advanceUntilIdle()
 
-            viewModel.sendMessage("And the second")
+            viewModel.onAction(ChatSessionAction.Send("And the second"))
             advanceUntilIdle()
 
             val asked =
@@ -2429,7 +2429,7 @@ class ChatSessionViewModelTest {
 
             every { streamChatTurnUseCase("s-1", any(), "m-2") } returns flowOf(ChatStreamEvent.Delta("New"))
 
-            viewModel.sendMessage("And this week?")
+            viewModel.onAction(ChatSessionAction.Send("And this week?"))
             advanceUntilIdle()
 
             // Without "m-2" the stubbing would not match and nothing would stream.
@@ -2442,7 +2442,7 @@ class ChatSessionViewModelTest {
             loadedSession()
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.Delta("Plan"), ChatStreamEvent.TurnFailed())
-            viewModel.sendMessage("Plan meals for the week")
+            viewModel.onAction(ChatSessionAction.Send("Plan meals for the week"))
             advanceUntilIdle()
 
             every { regenerateAnswerUseCase("s-1", any()) } returns
@@ -2451,7 +2451,7 @@ class ChatSessionViewModelTest {
                     ChatStreamEvent.Done(messageId = "m-9", assistantContent = "Here is the week."),
                 )
 
-            viewModel.regenerate()
+            viewModel.onAction(ChatSessionAction.TryAgain)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2473,8 +2473,8 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-1", any(), any()) } returns
                 flowOf(ChatStreamEvent.Done(messageId = "m-1", assistantContent = "Hello back"))
 
-            viewModel.composerTextChanged("Hi")
-            viewModel.sendMessage("Hi")
+            viewModel.onAction(ChatSessionAction.ComposerTextChanged("Hi"))
+            viewModel.onAction(ChatSessionAction.Send("Hi"))
             advanceUntilIdle()
 
             assertEquals("", viewModel.uiState.value.composerText)
@@ -2489,8 +2489,8 @@ class ChatSessionViewModelTest {
 
             viewModel.open(null)
             advanceUntilIdle()
-            viewModel.composerTextChanged("Hi")
-            viewModel.sendMessage("Hi")
+            viewModel.onAction(ChatSessionAction.ComposerTextChanged("Hi"))
+            viewModel.onAction(ChatSessionAction.Send("Hi"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2503,7 +2503,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             loadedSession()
 
-            viewModel.regenerate()
+            viewModel.onAction(ChatSessionAction.TryAgain)
             advanceUntilIdle()
 
             assertEquals(TurnState.Idle, viewModel.uiState.value.turnState)
@@ -2606,7 +2606,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             newChatWithAgents()
 
-            viewModel.selectAgent("agent-research")
+            viewModel.onAction(ChatSessionAction.SelectAgent("agent-research"))
 
             val state = viewModel.uiState.value
             assertEquals("agent-research", state.selectedAgentId)
@@ -2620,7 +2620,7 @@ class ChatSessionViewModelTest {
     fun `GIVEN a new chat under way WHEN the screen opens it again THEN it is kept and not started over`() =
         runTest(testDispatcher) {
             newChatWithAgents()
-            viewModel.selectAgent("agent-research")
+            viewModel.onAction(ChatSessionAction.SelectAgent("agent-research"))
 
             viewModel.open(null)
             advanceUntilIdle()
@@ -2678,8 +2678,8 @@ class ChatSessionViewModelTest {
             every { streamChatTurnUseCase("s-new", "Hi", any()) } returns
                 flowOf(ChatStreamEvent.Done(messageId = "m-1", assistantContent = "Hello"))
 
-            viewModel.selectAgent("agent-research")
-            viewModel.sendMessage("Hi")
+            viewModel.onAction(ChatSessionAction.SelectAgent("agent-research"))
+            viewModel.onAction(ChatSessionAction.Send("Hi"))
             advanceUntilIdle()
 
             verifySuspend { createSessionUseCase("agent-research", any(), any()) }
@@ -2691,7 +2691,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             newChatWithAgents()
 
-            viewModel.toggleSecret(true)
+            viewModel.onAction(ChatSessionAction.TurnOnSecret)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2704,10 +2704,10 @@ class ChatSessionViewModelTest {
     fun `GIVEN a new chat set to start secret WHEN its ON pill is tapped THEN it turns back off at once with no sheet`() =
         runTest(testDispatcher) {
             newChatWithAgents()
-            viewModel.toggleSecret(true)
+            viewModel.onAction(ChatSessionAction.TurnOnSecret)
             advanceUntilIdle()
 
-            viewModel.secretPillTapped()
+            viewModel.onAction(ChatSessionAction.TurnOffSecret)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2725,10 +2725,10 @@ class ChatSessionViewModelTest {
                 ConversationSession(id = "s-new", userId = "user-emma", agentId = "agent-coord", isSecret = true)
             every { streamChatTurnUseCase("s-new", "Hi", any()) } returns
                 flowOf(ChatStreamEvent.Done(messageId = "m-1", assistantContent = "Hello"))
-            viewModel.toggleSecret(true)
+            viewModel.onAction(ChatSessionAction.TurnOnSecret)
             advanceUntilIdle()
 
-            viewModel.sendMessage("Hi")
+            viewModel.onAction(ChatSessionAction.Send("Hi"))
             advanceUntilIdle()
 
             verifySuspend { createSessionUseCase("agent-coord", any(), true) }
@@ -2743,7 +2743,7 @@ class ChatSessionViewModelTest {
      */
     private fun TestScope.newChatStillBeingCreated(startsSecret: Boolean = false): CompletableDeferred<Unit> {
         newChatWithAgents()
-        if (startsSecret) viewModel.toggleSecret(true)
+        if (startsSecret) viewModel.onAction(ChatSessionAction.TurnOnSecret)
         val gate = CompletableDeferred<Unit>()
         everySuspend { createSessionUseCase(any(), any(), any()) } calls {
             gate.await()
@@ -2751,7 +2751,7 @@ class ChatSessionViewModelTest {
         }
         every { streamChatTurnUseCase("s-new", WEEK_QUESTION, any()) } returns
             flowOf(ChatStreamEvent.Done(messageId = "m-1", assistantContent = "Swimming on Tuesday."))
-        viewModel.sendMessage(WEEK_QUESTION)
+        viewModel.onAction(ChatSessionAction.Send(WEEK_QUESTION))
         advanceUntilIdle()
         return gate
     }
@@ -2766,7 +2766,7 @@ class ChatSessionViewModelTest {
         }
         every { streamChatTurnUseCase("s-new", WEEK_QUESTION, any()) } returns
             flowOf(ChatStreamEvent.Done(messageId = "m-1", assistantContent = "Swimming on Tuesday."))
-        viewModel.sendMessage(WEEK_QUESTION)
+        viewModel.onAction(ChatSessionAction.Send(WEEK_QUESTION))
         advanceUntilIdle()
     }
 
@@ -2775,7 +2775,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             val gate = newChatStillBeingCreated()
 
-            viewModel.sendMessage(WEEK_QUESTION)
+            viewModel.onAction(ChatSessionAction.Send(WEEK_QUESTION))
             gate.complete(Unit)
             advanceUntilIdle()
 
@@ -2787,7 +2787,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             val gate = newChatStillBeingCreated()
 
-            viewModel.sendMessage(WEEK_QUESTION)
+            viewModel.onAction(ChatSessionAction.Send(WEEK_QUESTION))
             gate.complete(Unit)
             advanceUntilIdle()
 
@@ -2800,7 +2800,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             newChatWhoseCreationFailed()
 
-            viewModel.sendMessage(WEEK_QUESTION)
+            viewModel.onAction(ChatSessionAction.Send(WEEK_QUESTION))
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.exactly(2)) { createSessionUseCase(any(), any(), any()) }
@@ -2812,7 +2812,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             newChatStillBeingCreated()
 
-            viewModel.selectAgent("agent-research")
+            viewModel.onAction(ChatSessionAction.SelectAgent("agent-research"))
 
             val state = viewModel.uiState.value
             assertEquals("agent-coord", state.selectedAgentId)
@@ -2824,7 +2824,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             newChatWhoseCreationFailed()
 
-            viewModel.selectAgent("agent-research")
+            viewModel.onAction(ChatSessionAction.SelectAgent("agent-research"))
 
             assertEquals("agent-research", viewModel.uiState.value.selectedAgentId)
         }
@@ -2834,7 +2834,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             newChatStillBeingCreated()
 
-            viewModel.toggleSecret(true)
+            viewModel.onAction(ChatSessionAction.TurnOnSecret)
 
             assertFalse(viewModel.uiState.value.startsSecret)
         }
@@ -2844,7 +2844,7 @@ class ChatSessionViewModelTest {
         runTest(testDispatcher) {
             newChatStillBeingCreated(startsSecret = true)
 
-            viewModel.secretPillTapped()
+            viewModel.onAction(ChatSessionAction.TurnOffSecret)
 
             assertTrue(viewModel.uiState.value.startsSecret)
         }
@@ -2855,7 +2855,7 @@ class ChatSessionViewModelTest {
             loadedSession()
             val before = viewModel.uiState.value
 
-            viewModel.selectAgent("agent-research")
+            viewModel.onAction(ChatSessionAction.SelectAgent("agent-research"))
 
             assertEquals(before, viewModel.uiState.value)
         }
@@ -2869,7 +2869,7 @@ class ChatSessionViewModelTest {
             advanceUntilIdle()
 
             everySuspend { listAgentsUseCase() } returns listOf(coordinator, researcher, scout)
-            viewModel.retryAgents()
+            viewModel.onAction(ChatSessionAction.RetryAgents)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -2905,7 +2905,7 @@ class ChatSessionViewModelTest {
             every { decideToolProposalUseCase("s-1", "c4", true, gymMoveOnwards) } returns
                 flowOf(ChatStreamEvent.Accepted, ChatStreamEvent.Done(messageId = "m-2", assistantContent = "Moved."))
 
-            viewModel.decide("c4", approved = true, edited = gymMoveOnwards)
+            viewModel.onAction(ChatSessionAction.Decide("c4", approved = true, edited = gymMoveOnwards))
             advanceUntilIdle()
 
             verify { decideToolProposalUseCase("s-1", "c4", true, gymMoveOnwards) }
@@ -2919,11 +2919,113 @@ class ChatSessionViewModelTest {
             every { decideToolProposalUseCase("s-1", "c4", true, gymMoveOnwards) } returns
                 flowOf(ChatStreamEvent.Accepted, ChatStreamEvent.Done(messageId = "m-2", assistantContent = "Moved."))
 
-            viewModel.approveAutomatically("c4", edited = gymMoveOnwards)
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c4", edited = gymMoveOnwards))
             advanceUntilIdle()
 
             verifySuspend { setToolApprovalUseCase("calendar_write", ToolAction.Update, true) }
             verify { decideToolProposalUseCase("s-1", "c4", true, gymMoveOnwards) }
+        }
+
+    // ---- the ways out of the chat, and the look-over sheet ------------------------------
+
+    @Test
+    fun `GIVEN an open chat WHEN the member goes back THEN the screen is told to leave`() =
+        runTest(testDispatcher) {
+            viewModel.events.test {
+                viewModel.onAction(ChatSessionAction.Back)
+
+                assertEquals(ChatSessionEvent.Back, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN a step that needs a calendar WHEN the member taps connect THEN the screen is told to connect one`() =
+        runTest(testDispatcher) {
+            viewModel.events.test {
+                viewModel.onAction(ChatSessionAction.ConnectCalendar)
+
+                assertEquals(ChatSessionEvent.ConnectCalendar, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN a locked secret part WHEN the member taps Unlock THEN the screen asks for the PIN with nothing to send after`() =
+        runTest(testDispatcher) {
+            viewModel.events.test {
+                viewModel.onAction(ChatSessionAction.Unlock)
+
+                assertEquals(ChatSessionEvent.UnlockSecretChats(thenSend = false), awaitItem())
+            }
+        }
+
+    /** An open chat with nothing in it yet, whose hub answers [WEEK_QUESTION]. */
+    private fun TestScope.openChatAnsweringTheWeek() {
+        everySuspend { getSessionUseCase("s-1") } returns
+            Pair(ConversationSession(id = "s-1", userId = "u-1"), emptyList())
+        every { streamChatTurnUseCase("s-1", WEEK_QUESTION, any()) } returns
+            flowOf(ChatStreamEvent.Done(messageId = "m-2", assistantContent = "Swimming on Tuesday."))
+        viewModel.loadSession("s-1")
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `GIVEN a question that did not reach the hub WHEN the member sends it again THEN it goes`() =
+        runTest(testDispatcher) {
+            openChatAnsweringTheWeek()
+
+            viewModel.onAction(ChatSessionAction.Retry(WEEK_QUESTION))
+            advanceUntilIdle()
+
+            verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", WEEK_QUESTION, any()) }
+        }
+
+    @Test
+    fun `GIVEN a fixed step WHEN the member asks the question again THEN it goes`() =
+        runTest(testDispatcher) {
+            openChatAnsweringTheWeek()
+
+            viewModel.onAction(ChatSessionAction.AskAgain(WEEK_QUESTION))
+            advanceUntilIdle()
+
+            verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", WEEK_QUESTION, any()) }
+        }
+
+    @Test
+    fun `GIVEN a looked-over chat WHEN the member taps its quiet line THEN the sheet opens`() =
+        runTest(testDispatcher) {
+            viewModel.onAction(ChatSessionAction.OpenLookedOver)
+
+            assertTrue(viewModel.uiState.value.lookingOver)
+        }
+
+    @Test
+    fun `GIVEN the look-over sheet open WHEN it is closed THEN it is no longer open`() =
+        runTest(testDispatcher) {
+            viewModel.onAction(ChatSessionAction.OpenLookedOver)
+
+            viewModel.onAction(ChatSessionAction.CloseLookedOver)
+
+            assertFalse(viewModel.uiState.value.lookingOver)
+        }
+
+    @Test
+    fun `GIVEN the look-over sheet open WHEN the member asks for all memories THEN the sheet closes`() =
+        runTest(testDispatcher) {
+            viewModel.onAction(ChatSessionAction.OpenLookedOver)
+
+            viewModel.onAction(ChatSessionAction.AllMemories)
+
+            assertFalse(viewModel.uiState.value.lookingOver)
+        }
+
+    @Test
+    fun `GIVEN the look-over sheet open WHEN the member asks for all memories THEN the screen is told to open them`() =
+        runTest(testDispatcher) {
+            viewModel.events.test {
+                viewModel.onAction(ChatSessionAction.AllMemories)
+
+                assertEquals(ChatSessionEvent.AllMemories, awaitItem())
+            }
         }
 
     @Test
@@ -2934,7 +3036,7 @@ class ChatSessionViewModelTest {
             }
         val viewModel = viewModelWith(clock = fixed)
 
-        assertEquals(MemoryAge.Month(3), viewModel.memoryAge(Instant.parse("2026-03-04T10:00:00Z")))
+        assertEquals(MemoryAge.Month(3), viewModel.cardTimes.memoryAge(Instant.parse("2026-03-04T10:00:00Z")))
     }
 
     @Test
@@ -2946,7 +3048,7 @@ class ChatSessionViewModelTest {
         val viewModel = viewModelWith(clock = fixed)
 
         // 23:30Z on the 17th is already the 18th an hour ahead of UTC.
-        assertEquals(MemoryAge.Today, viewModel.memoryAge(Instant.parse("2026-10-17T23:30:00Z")))
+        assertEquals(MemoryAge.Today, viewModel.cardTimes.memoryAge(Instant.parse("2026-10-17T23:30:00Z")))
     }
 
     @Test
@@ -2956,7 +3058,7 @@ class ChatSessionViewModelTest {
         // 18:30Z reads 19:30 an hour ahead of UTC.
         assertEquals(
             LocalEventTime(isoDay = 1, day = 19, month = 10, time = LocalTime(19, 30)),
-            viewModel.eventTime(EventTime(startsAt = Instant.parse("2026-10-19T18:30:00Z"), allDay = false)),
+            viewModel.cardTimes.eventTime(EventTime(startsAt = Instant.parse("2026-10-19T18:30:00Z"), allDay = false)),
         )
     }
 
@@ -2966,7 +3068,7 @@ class ChatSessionViewModelTest {
 
         assertEquals(
             LocalEventTime(isoDay = 5, day = 23, month = 10, time = null),
-            viewModel.eventTime(EventTime(startsAt = Instant.parse("2026-10-23T00:00:00Z"), allDay = true)),
+            viewModel.cardTimes.eventTime(EventTime(startsAt = Instant.parse("2026-10-23T00:00:00Z"), allDay = true)),
         )
     }
 

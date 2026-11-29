@@ -68,6 +68,8 @@ data class ChatSessionUiState(
     val session: ConversationSession? = null,
     /** When the chat was last looked over, on the phone's clock: the quiet line's "10:52". */
     val lookedOverAt: LocalTime? = null,
+    /** "Remembered from this chat" is open over the chat. */
+    val lookingOver: Boolean = false,
     val messages: List<ChatMessage> = emptyList(),
     val streamingMessage: String? = null,
     /**
