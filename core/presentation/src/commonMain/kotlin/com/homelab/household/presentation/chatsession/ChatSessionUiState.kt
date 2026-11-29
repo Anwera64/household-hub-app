@@ -63,6 +63,15 @@ data class SecretPart(
     val until: Int? = null,
 )
 
+/** Why a chat opened from the list couldn't be read: the screen says so in place of the chat. */
+enum class LoadFailure {
+    /** The hub couldn't be reached. */
+    Unreachable,
+
+    /** The hub answered with an error. */
+    Failed,
+}
+
 data class ChatSessionUiState(
     val isLoading: Boolean = false,
     val session: ConversationSession? = null,
@@ -135,6 +144,12 @@ data class ChatSessionUiState(
      */
     val madeAutomatic: AutomaticWrite? = null,
     val errorMessage: String? = null,
+    /**
+     * The chat couldn't be read when it opened, so there is nothing of it to show: the screen says
+     * why, with Try again, instead of a new chat's greeting. Null once it has been read, and for a
+     * read that fails with the chat already on screen or locked.
+     */
+    val loadFailure: LoadFailure? = null,
     /**
      * Everything in the chat is secret and held back: it has messages and the hub withheld every
      * one, or reading it answered 423 (a hub that reads secret chats whole). The screen shows the

@@ -87,4 +87,7 @@ sealed interface ChatSessionAction {
 
     /** Unlock, on a locked secret part or the locked screen: the secret chats PIN pad, over the chat. */
     data object Unlock : ChatSessionAction
+
+    /** Try again on a chat that couldn't load. */
+    data object ReloadChat : ChatSessionAction
 }

@@ -66,6 +66,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -1466,16 +1467,111 @@ class ChatSessionViewModelTest {
         }
 
     @Test
-    fun `GIVEN an offline hub WHEN a session is loaded THEN the error message shows and loading stops`() =
+    fun `GIVEN an unreachable hub WHEN a chat is opened THEN it says the hub can't be reached and shows no error text`() =
         runTest(testDispatcher) {
-            everySuspend { getSessionUseCase("s-offline") } throws ServerOfflineException("Server offline")
+            everySuspend { getSessionUseCase("s-1") } throws ServerOfflineException("Server offline")
 
-            viewModel.loadSession("s-offline")
+            viewModel.open("s-1")
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertEquals("Server offline", state.errorMessage)
+            assertEquals(LoadFailure.Unreachable, state.loadFailure)
+            assertNull(state.errorMessage)
             assertEquals(false, state.isLoading)
+        }
+
+    @Test
+    fun `GIVEN a hub that answers with an error WHEN a chat is opened THEN it says the chat couldn't load`() =
+        runTest(testDispatcher) {
+            everySuspend { getSessionUseCase("s-1") } throws IllegalStateException("boom")
+
+            viewModel.open("s-1")
+            advanceUntilIdle()
+
+            assertEquals(LoadFailure.Failed, viewModel.uiState.value.loadFailure)
+        }
+
+    @Test
+    fun `GIVEN a chat that couldn't load WHEN Try again is tapped THEN it is read again and shows`() =
+        runTest(testDispatcher) {
+            everySuspend { getSessionUseCase("s-1") } throws ServerOfflineException("Server offline")
+            viewModel.open("s-1")
+            advanceUntilIdle()
+            everySuspend { getSessionUseCase("s-1") } returns
+                Pair(ConversationSession(id = "s-1", userId = "u-1"), listOf(question))
+
+            viewModel.onAction(ChatSessionAction.ReloadChat)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertNull(state.loadFailure)
+            assertEquals(listOf(question.id), state.messages.map { it.id })
+        }
+
+    @Test
+    fun `GIVEN a chat that couldn't load WHEN Try again fails again THEN the failure stays`() =
+        runTest(testDispatcher) {
+            everySuspend { getSessionUseCase("s-1") } throws ServerOfflineException("Server offline")
+            viewModel.open("s-1")
+            advanceUntilIdle()
+
+            viewModel.onAction(ChatSessionAction.ReloadChat)
+            advanceUntilIdle()
+
+            assertEquals(LoadFailure.Unreachable, viewModel.uiState.value.loadFailure)
+        }
+
+    /** A chat that couldn't load, opened, with Try again's read held until [CompletableDeferred.complete]. */
+    private fun TestScope.reloadHeld(): CompletableDeferred<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        var reads = 0
+        everySuspend { getSessionUseCase("s-1") } calls {
+            reads++
+            if (reads > 1) gate.await()
+            throw ServerOfflineException("Server offline")
+        }
+        viewModel.open("s-1")
+        advanceUntilIdle()
+        viewModel.onAction(ChatSessionAction.ReloadChat)
+        runCurrent()
+        return gate
+    }
+
+    @Test
+    fun `GIVEN a chat that couldn't load WHEN Try again is tapped THEN the failure stays while it reads`() =
+        runTest(testDispatcher) {
+            val gate = reloadHeld()
+
+            assertEquals(LoadFailure.Unreachable, viewModel.uiState.value.loadFailure)
+            gate.complete(Unit)
+        }
+
+    @Test
+    fun `GIVEN Try again already reading WHEN it is tapped again THEN nothing more is read`() =
+        runTest(testDispatcher) {
+            val gate = reloadHeld()
+
+            viewModel.onAction(ChatSessionAction.ReloadChat)
+            runCurrent()
+
+            verifySuspend(VerifyMode.exactly(2)) { getSessionUseCase("s-1") }
+            gate.complete(Unit)
+        }
+
+    @Test
+    fun `GIVEN a chat locked whole WHEN reading it after the PIN can't reach the hub THEN it stays locked and no failure screen shows`() =
+        runTest(testDispatcher) {
+            everySuspend { getSessionUseCase("s-1") } throws SecretLockedException()
+            viewModel.open("s-1")
+            advanceUntilIdle()
+            everySuspend { getSessionUseCase("s-1") } throws ServerOfflineException("Server offline")
+
+            viewModel.unlocked(thenSend = false)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertTrue(state.isLocked)
+            assertNull(state.loadFailure)
         }
 
     @Test
@@ -2656,6 +2752,23 @@ class ChatSessionViewModelTest {
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.exactly(2)) { getSessionUseCase("s-1") }
+        }
+
+    @Test
+    fun `GIVEN a chat on screen WHEN a refresh fails THEN the chat stays and no failure screen shows`() =
+        runTest(testDispatcher) {
+            everySuspend { getSessionUseCase("s-1") } returns
+                Pair(ConversationSession(id = "s-1", userId = "u-1"), listOf(question))
+            viewModel.open("s-1")
+            advanceUntilIdle()
+            everySuspend { getSessionUseCase("s-1") } throws ServerOfflineException("Server offline")
+
+            viewModel.refresh()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertNull(state.loadFailure)
+            assertEquals(listOf(question.id), state.messages.map { it.id })
         }
 
     @Test
