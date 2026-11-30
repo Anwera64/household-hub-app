@@ -8,6 +8,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.homelab.household.app.util.ObserveEvents
+import com.homelab.household.presentation.memories.MemoriesEvent
 import com.homelab.household.presentation.memories.MemoriesViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -29,16 +31,13 @@ fun MemoriesScreen(
         shown = true
     }
 
-    MemoriesContent(
-        state = state,
-        onBack = onBack,
-        onTab = viewModel::onTab,
-        onChangesToCheck = onChangesToCheck,
-        onRemove = viewModel::onRemove,
-        onUndo = viewModel::onUndo,
-        onWithdraw = viewModel::onWithdraw,
-        onUndoWithdraw = viewModel::onUndoWithdraw,
-        onRetry = viewModel::load,
-        modifier = modifier,
-    )
+    // The ways out of the page, each a tap the ViewModel turned into navigation.
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            MemoriesEvent.Back -> onBack()
+            MemoriesEvent.ChangesToCheck -> onChangesToCheck()
+        }
+    }
+
+    MemoriesContent(state = state, onAction = viewModel::onAction, modifier = modifier)
 }

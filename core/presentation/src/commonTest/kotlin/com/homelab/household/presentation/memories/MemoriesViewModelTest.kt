@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.memories
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.MemoryItem
 import com.homelab.household.domain.model.MemoryOrigin
@@ -129,7 +130,7 @@ class MemoriesViewModelTest {
             assertEquals(MemoriesStatus.Unreachable, viewModel.uiState.value.status)
 
             everySuspend { getMemoryPage() } returns page
-            viewModel.load()
+            viewModel.onAction(MemoriesAction.Retry)
             advanceUntilIdle()
 
             assertEquals(MemoriesStatus.Ready, viewModel.uiState.value.status)
@@ -153,7 +154,7 @@ class MemoriesViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onTab(MemoryTab.Household)
+            viewModel.onAction(MemoriesAction.SelectTab(MemoryTab.Household))
 
             assertEquals(MemoryTab.Household, viewModel.uiState.value.tab)
         }
@@ -167,7 +168,7 @@ class MemoriesViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onRemove("p1")
+            viewModel.onAction(MemoriesAction.Remove("p1"))
             runCurrent()
 
             assertEquals(true, viewModel.uiState.value.row("p1").removed)
@@ -186,7 +187,7 @@ class MemoriesViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onRemove("h1")
+            viewModel.onAction(MemoriesAction.Remove("h1"))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -203,10 +204,10 @@ class MemoriesViewModelTest {
             everySuspend { restoreMemory("p1") } returns Unit
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onRemove("p1")
+            viewModel.onAction(MemoriesAction.Remove("p1"))
             advanceUntilIdle()
 
-            viewModel.onUndo("p1")
+            viewModel.onAction(MemoriesAction.Undo("p1"))
             advanceUntilIdle()
 
             assertEquals(false, viewModel.uiState.value.row("p1").removed)
@@ -222,10 +223,10 @@ class MemoriesViewModelTest {
             everySuspend { restoreMemory("p1") } throws IllegalStateException("409")
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onRemove("p1")
+            viewModel.onAction(MemoriesAction.Remove("p1"))
             advanceUntilIdle()
 
-            viewModel.onUndo("p1")
+            viewModel.onAction(MemoriesAction.Undo("p1"))
             advanceUntilIdle()
 
             assertEquals(true, viewModel.uiState.value.row("p1").removed)
@@ -240,11 +241,11 @@ class MemoriesViewModelTest {
             everySuspend { removeMemory("p2") } returns Unit
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onRemove("p1")
+            viewModel.onAction(MemoriesAction.Remove("p1"))
             advanceUntilIdle()
             assertEquals(MemoryActionFailure.RemoveFailed, viewModel.uiState.value.failure)
 
-            viewModel.onRemove("p2")
+            viewModel.onAction(MemoriesAction.Remove("p2"))
 
             assertNull(viewModel.uiState.value.failure)
         }
@@ -256,7 +257,7 @@ class MemoriesViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onRemove("h2")
+            viewModel.onAction(MemoriesAction.Remove("h2"))
             advanceUntilIdle()
 
             assertEquals(false, viewModel.uiState.value.row("h2").removed)
@@ -270,11 +271,11 @@ class MemoriesViewModelTest {
             everySuspend { removeMemory("p1") } returns Unit
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onRemove("p1")
+            viewModel.onAction(MemoriesAction.Remove("p1"))
             advanceUntilIdle()
 
             everySuspend { getMemoryPage() } returns page.copy(yours = page.yours.drop(1))
-            viewModel.load()
+            viewModel.onAction(MemoriesAction.Retry)
             advanceUntilIdle()
 
             assertEquals(listOf("p2"), viewModel.uiState.value.yours.map { it.item.id })
@@ -335,10 +336,10 @@ class MemoriesViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onWithdraw("p-boiler")
+            viewModel.onAction(MemoriesAction.Withdraw("p-boiler"))
             assertEquals(true, viewModel.uiState.value.waiting.single().withdrawn)
             advanceUntilIdle()
-            viewModel.onUndoWithdraw("p-boiler")
+            viewModel.onAction(MemoriesAction.UndoWithdraw("p-boiler"))
             assertEquals(false, viewModel.uiState.value.waiting.single().withdrawn)
             advanceUntilIdle()
 
@@ -354,7 +355,7 @@ class MemoriesViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onWithdraw("p-boiler")
+            viewModel.onAction(MemoriesAction.Withdraw("p-boiler"))
             advanceUntilIdle()
 
             assertEquals(false, viewModel.uiState.value.waiting.single().withdrawn)
@@ -371,7 +372,7 @@ class MemoriesViewModelTest {
             advanceUntilIdle()
             assertEquals(1, viewModel.uiState.value.toCheck)
 
-            viewModel.onRemove("h1")
+            viewModel.onAction(MemoriesAction.Remove("h1"))
             advanceUntilIdle()
 
             assertEquals(0, viewModel.uiState.value.toCheck)
@@ -412,7 +413,7 @@ class MemoriesViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onRemove("h1")
+            viewModel.onAction(MemoriesAction.Remove("h1"))
             advanceUntilIdle()
 
             assertEquals(2, viewModel.uiState.value.held)
@@ -426,13 +427,43 @@ class MemoriesViewModelTest {
             everySuspend { restoreMemory("h1") } returns Unit
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onRemove("h1")
+            viewModel.onAction(MemoriesAction.Remove("h1"))
             advanceUntilIdle()
             everySuspend { getMemoryPage() } returns page.copy(held = 1)
 
-            viewModel.onUndo("h1")
+            viewModel.onAction(MemoriesAction.Undo("h1"))
             advanceUntilIdle()
 
             assertEquals(1, viewModel.uiState.value.held)
+        }
+
+    // ---- the ways out of the page -------------------------------------------------------------
+
+    @Test
+    fun `GIVEN the page WHEN the member goes back THEN the screen is told to leave`() =
+        runTest(testDispatcher) {
+            everySuspend { getMemoryPage() } returns page
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(MemoriesAction.Back)
+
+                assertEquals(MemoriesEvent.Back, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN changes to check WHEN the band is tapped THEN the screen is told to open Changes to check`() =
+        runTest(testDispatcher) {
+            everySuspend { getMemoryPage() } returns page
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(MemoriesAction.ChangesToCheck)
+
+                assertEquals(MemoriesEvent.ChangesToCheck, awaitItem())
+            }
         }
 }

@@ -43,6 +43,7 @@ import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
+import com.homelab.household.presentation.memories.MemoriesAction
 import com.homelab.household.presentation.memories.MemoriesUiState
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -224,20 +225,15 @@ fun ComposeUiTest.memoriesScreen(
     }
 }
 
-/** The memory page drawn from [state] alone. */
+/** The memory page drawn from [state] alone, every action it sends handed to [onAction]. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.memoriesContent(state: MemoriesUiState) {
+fun ComposeUiTest.memoriesContent(
+    state: MemoriesUiState,
+    onAction: (MemoriesAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
-            MemoriesContent(
-                state = state,
-                onBack = {},
-                onTab = {},
-                onChangesToCheck = {},
-                onRemove = {},
-                onUndo = {},
-                onRetry = {},
-            )
+            MemoriesContent(state = state, onAction = onAction)
         }
     }
 }
