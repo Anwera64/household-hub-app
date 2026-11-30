@@ -83,6 +83,8 @@ class LocalNetworkRobot(
 
     suspend fun seesTurnItOn() = seesText(getString(Res.string.local_network_turn_on))
 
+    suspend fun tapsTurnItOn() = taps(getString(Res.string.local_network_turn_on))
+
     suspend fun seesItChecking() = seesText(getString(Res.string.local_network_checking))
 
     suspend fun seesItStillOff() {

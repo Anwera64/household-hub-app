@@ -68,6 +68,7 @@ import com.homelab.household.app.resources.secret_offer_not_now
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
+import com.homelab.household.presentation.localnetwork.LocalNetworkAction
 import org.jetbrains.compose.resources.stringResource
 
 /** Which of the local network screens to draw, and how the phone it runs on differs. */
@@ -85,16 +86,13 @@ data class LocalNetworkCover(
  * off (2, 2b, 3, 3a). Tone is attention, not error: it is a setting to fix, not a failure. Top-aligned,
  * and it scrolls when it doesn't fit, for a small phone or large text.
  *
- * Stateless: [LocalNetworkGateHost] reads the gate and hands the step down.
+ * Stateless: [LocalNetworkGateHost] reads the gate and hands the step down, and every tap goes to
+ * [onAction].
  */
 @Composable
 fun LocalNetworkContent(
     cover: LocalNetworkCover,
-    onContinue: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onTurnOn: () -> Unit,
-    onNotNow: () -> Unit,
-    onDontAskAgain: () -> Unit,
+    onAction: (LocalNetworkAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val appName = stringResource(Res.string.app_name)
@@ -143,14 +141,14 @@ fun LocalNetworkContent(
                     )
                     PrimaryButton(
                         text = stringResource(Res.string.local_network_continue),
-                        onClick = onContinue,
+                        onClick = { onAction(LocalNetworkAction.Continue) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     if (asksAgain) {
                         PrimaryButton(
                             text = stringResource(Res.string.local_network_turn_on),
-                            onClick = onTurnOn,
+                            onClick = { onAction(LocalNetworkAction.TurnOn) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
@@ -164,7 +162,7 @@ fun LocalNetworkContent(
                                         Res.string.local_network_open_settings
                                     },
                                 ),
-                            onClick = onOpenSettings,
+                            onClick = { onAction(LocalNetworkAction.OpenSettings) },
                             icon = if (checking) null else HearthIcon.Settings,
                             busy = checking,
                             modifier = Modifier.fillMaxWidth(),
@@ -172,12 +170,12 @@ fun LocalNetworkContent(
                     }
                     SecondaryButton(
                         text = stringResource(Res.string.secret_offer_not_now),
-                        onClick = onNotNow,
+                        onClick = { onAction(LocalNetworkAction.NotNow) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     QuietTextButton(
                         text = stringResource(Res.string.secret_off_dont_ask),
-                        onClick = onDontAskAgain,
+                        onClick = { onAction(LocalNetworkAction.DontAskAgain) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -377,13 +375,6 @@ private fun LocalNetworkContentPreview(
     @PreviewParameter(LocalNetworkCoverProvider::class) cover: LocalNetworkCover,
 ) {
     HearthTheme {
-        LocalNetworkContent(
-            cover = cover,
-            onContinue = {},
-            onOpenSettings = {},
-            onTurnOn = {},
-            onNotNow = {},
-            onDontAskAgain = {},
-        )
+        LocalNetworkContent(cover = cover, onAction = {})
     }
 }

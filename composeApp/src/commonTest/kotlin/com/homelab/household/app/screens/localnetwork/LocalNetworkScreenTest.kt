@@ -14,11 +14,13 @@ import com.homelab.household.app.navigation.StubScreens
 import com.homelab.household.app.platform.SettingsPlatform
 import com.homelab.household.app.testing.FakeLocalNetworkAccess
 import com.homelab.household.app.testing.FakeLocalNetworkSettings
+import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.app.testing.TestLifecycle
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.domain.localnetwork.LocalNetworkStatus
+import com.homelab.household.presentation.localnetwork.LocalNetworkAction
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import kotlinx.coroutines.CompletableDeferred
@@ -66,6 +68,14 @@ class LocalNetworkScreenTest {
         }
     }
 
+    /** The screen alone, every action it sends handed to [onAction]. */
+    private fun ComposeUiTest.localNetworkScreen(
+        cover: LocalNetworkCover,
+        onAction: (LocalNetworkAction) -> Unit,
+    ) {
+        setContent { StillTheme { LocalNetworkContent(cover = cover, onAction = onAction) } }
+    }
+
     /** iOS-style reads (no first-time check) so the cover tests start past the explanation. */
     private fun accessOff() = FakeLocalNetworkAccess(LocalNetworkStatus.Off, readsWithoutAsking = false)
 
@@ -109,7 +119,78 @@ class LocalNetworkScreenTest {
         assertEquals(1, settings.asked)
     }
 
+    @Test
+    fun `GIVEN the explanation WHEN the member taps Continue THEN the screen sends Continue`() {
+        val actions = mutableListOf<LocalNetworkAction>()
+
+        runScreenTest {
+            localNetworkScreen(LocalNetworkCover(LocalNetworkCover.Step.FirstTime, SettingsPlatform.Android)) {
+                actions += it
+            }
+
+            onLocalNetwork { tapsContinue() }
+        }
+
+        assertEquals(listOf<LocalNetworkAction>(LocalNetworkAction.Continue), actions)
+    }
+
     // 2 · Access is off
+
+    @Test
+    fun `GIVEN access is off WHEN the member taps Open settings THEN the screen sends Open settings`() {
+        val actions = mutableListOf<LocalNetworkAction>()
+
+        runScreenTest {
+            localNetworkScreen(LocalNetworkCover(LocalNetworkCover.Step.Off, SettingsPlatform.Ios)) { actions += it }
+
+            onLocalNetwork { tapsOpenSettings() }
+        }
+
+        assertEquals(listOf<LocalNetworkAction>(LocalNetworkAction.OpenSettings), actions)
+    }
+
+    @Test
+    fun `GIVEN Android can still ask WHEN the member taps Turn it on THEN the screen sends Turn it on`() {
+        val actions = mutableListOf<LocalNetworkAction>()
+
+        runScreenTest {
+            localNetworkScreen(
+                LocalNetworkCover(LocalNetworkCover.Step.Off, SettingsPlatform.Android, canAskAgain = true),
+            ) { actions += it }
+
+            onLocalNetwork { tapsTurnItOn() }
+        }
+
+        assertEquals(listOf<LocalNetworkAction>(LocalNetworkAction.TurnOn), actions)
+    }
+
+    @Test
+    fun `GIVEN access is off WHEN the member taps Not now THEN the screen sends Not now`() {
+        val actions = mutableListOf<LocalNetworkAction>()
+
+        runScreenTest {
+            localNetworkScreen(LocalNetworkCover(LocalNetworkCover.Step.Off, SettingsPlatform.Ios)) { actions += it }
+
+            onLocalNetwork { tapsNotNow() }
+        }
+
+        assertEquals(listOf<LocalNetworkAction>(LocalNetworkAction.NotNow), actions)
+    }
+
+    @Test
+    fun `GIVEN access is still off WHEN the member taps Don't ask again THEN the screen sends Don't ask again`() {
+        val actions = mutableListOf<LocalNetworkAction>()
+
+        runScreenTest {
+            localNetworkScreen(LocalNetworkCover(LocalNetworkCover.Step.StillOff, SettingsPlatform.Android)) {
+                actions += it
+            }
+
+            onLocalNetwork { tapsDontAskAgain() }
+        }
+
+        assertEquals(listOf<LocalNetworkAction>(LocalNetworkAction.DontAskAgain), actions)
+    }
 
     @Test
     fun `GIVEN access off on an iPhone WHEN a hub call finds no route THEN the cover says where to find it on an iPhone`() {
