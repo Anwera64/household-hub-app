@@ -1,5 +1,9 @@
 package com.homelab.household.app.screens.firstrun
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
@@ -207,16 +211,35 @@ class FirstRunScreenTest {
         }
     }
 
-    /** The form alone, without its ViewModel, handing each action to [onAction]. */
+    /**
+     * The form alone, without its ViewModel, handing each action to [onAction]. What is typed goes
+     * back into the fields, the way the ViewModel does, so a field never holds text its state lacks.
+     */
     private fun ComposeUiTest.firstRunContent(
-        state: FirstRunUiState,
+        initial: FirstRunUiState,
         onAction: (FirstRunAction) -> Unit,
     ) {
         setContent {
+            var state by remember { mutableStateOf(initial) }
             StillTheme {
-                FirstRunContent(state = state, onAction = onAction)
+                FirstRunContent(
+                    state = state,
+                    onAction = { action ->
+                        onAction(action)
+                        state = typedInto(state, action)
+                    },
+                )
             }
         }
+    }
+
+    private fun typedInto(
+        state: FirstRunUiState,
+        action: FirstRunAction,
+    ) = when (action) {
+        is FirstRunAction.NameChanged -> state.copy(name = action.name)
+        is FirstRunAction.PinChanged -> state.copy(pin = action.pin)
+        else -> state
     }
 
     private companion object {
