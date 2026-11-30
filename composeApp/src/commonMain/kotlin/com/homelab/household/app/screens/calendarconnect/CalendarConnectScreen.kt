@@ -27,19 +27,12 @@ fun CalendarConnectScreen(
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             CalendarConnectEvent.Connected -> onConnect()
+            CalendarConnectEvent.Back -> onBack()
+            CalendarConnectEvent.OpenInstructions -> instructionsFor(provider)?.let(uriHandler::openUri)
         }
     }
 
-    CalendarConnectContent(
-        state = state,
-        onAccountChange = viewModel::onAccountChange,
-        onPasswordChange = viewModel::onPasswordChange,
-        onServerChange = viewModel::onServerChange,
-        onConnect = viewModel::connect,
-        onOpenInstructions = { instructionsFor(provider)?.let(uriHandler::openUri) },
-        onBack = onBack,
-        modifier = modifier,
-    )
+    CalendarConnectContent(state = state, onAction = viewModel::onAction, modifier = modifier)
 }
 
 /** Where each provider explains its app passwords. Other servers each have their own, so there is none. */

@@ -71,6 +71,7 @@ import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
 import com.homelab.household.domain.model.CalendarProvider
+import com.homelab.household.presentation.calendarconnect.CalendarConnectAction
 import com.homelab.household.presentation.calendarconnect.CalendarConnectStatus
 import com.homelab.household.presentation.calendarconnect.CalendarConnectUiState
 import org.jetbrains.compose.resources.StringResource
@@ -86,12 +87,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun CalendarConnectContent(
     state: CalendarConnectUiState,
-    onAccountChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
-    onServerChange: (String) -> Unit,
-    onConnect: () -> Unit,
-    onOpenInstructions: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (CalendarConnectAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == CalendarConnectStatus.Checking)
@@ -106,7 +102,7 @@ fun CalendarConnectContent(
         modifier = modifier,
         header = {
             HearthTopBar(
-                onBack = onBack,
+                onBack = { onAction(CalendarConnectAction.Back) },
                 backDescription = stringResource(Res.string.calendar_back),
                 titleContent = {
                     Row(
@@ -139,7 +135,7 @@ fun CalendarConnectContent(
                                 else -> Res.string.calendar_try_again
                             },
                         ),
-                    onClick = onConnect,
+                    onClick = { onAction(CalendarConnectAction.Connect) },
                     busy = waiting,
                     busyDescription = stringResource(Res.string.a11y_calendar_checking),
                     modifier = Modifier.fillMaxWidth(),
@@ -148,7 +144,7 @@ fun CalendarConnectContent(
                 if (rejected && words.instructions != null) {
                     SecondaryButton(
                         text = stringResource(words.instructions),
-                        onClick = onOpenInstructions,
+                        onClick = { onAction(CalendarConnectAction.OpenInstructions) },
                         icon = HearthIcon.Document,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -191,7 +187,7 @@ fun CalendarConnectContent(
 
             HearthTextField(
                 value = state.account,
-                onValueChange = onAccountChange,
+                onValueChange = { onAction(CalendarConnectAction.AccountChanged(it)) },
                 label = stringResource(words.account),
                 contentDescription = stringResource(words.account),
                 error = if (state.accountMissing) stringResource(Res.string.calendar_account_missing) else null,
@@ -205,7 +201,7 @@ fun CalendarConnectContent(
 
             HearthTextField(
                 value = state.password,
-                onValueChange = onPasswordChange,
+                onValueChange = { onAction(CalendarConnectAction.PasswordChanged(it)) },
                 label = stringResource(words.password),
                 contentDescription = stringResource(words.password),
                 helper =
@@ -240,7 +236,7 @@ fun CalendarConnectContent(
             if (preset == null) {
                 HearthTextField(
                     value = state.server,
-                    onValueChange = onServerChange,
+                    onValueChange = { onAction(CalendarConnectAction.ServerChanged(it)) },
                     label = stringResource(Res.string.calendar_server),
                     contentDescription = stringResource(Res.string.calendar_server),
                     placeholder = stringResource(Res.string.calendar_server_placeholder),
@@ -382,14 +378,6 @@ private fun CalendarConnectContentPreview(
     @PreviewParameter(CalendarConnectUiStateProvider::class) state: CalendarConnectUiState,
 ) {
     HearthTheme {
-        CalendarConnectContent(
-            state = state,
-            onAccountChange = {},
-            onPasswordChange = {},
-            onServerChange = {},
-            onConnect = {},
-            onOpenInstructions = {},
-            onBack = {},
-        )
+        CalendarConnectContent(state = state, onAction = {})
     }
 }

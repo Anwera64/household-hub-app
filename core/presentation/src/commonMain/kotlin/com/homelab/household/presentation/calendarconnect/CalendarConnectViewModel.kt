@@ -27,15 +27,26 @@ class CalendarConnectViewModel(
     private val _events = Channel<CalendarConnectEvent>(Channel.BUFFERED)
     val events: Flow<CalendarConnectEvent> = _events.receiveAsFlow()
 
-    fun onAccountChange(account: String) {
+    fun onAction(action: CalendarConnectAction) {
+        when (action) {
+            is CalendarConnectAction.AccountChanged -> onAccountChange(action.account)
+            is CalendarConnectAction.PasswordChanged -> onPasswordChange(action.password)
+            is CalendarConnectAction.ServerChanged -> onServerChange(action.server)
+            CalendarConnectAction.Connect -> connect()
+            CalendarConnectAction.OpenInstructions -> _events.trySend(CalendarConnectEvent.OpenInstructions)
+            CalendarConnectAction.Back -> _events.trySend(CalendarConnectEvent.Back)
+        }
+    }
+
+    private fun onAccountChange(account: String) {
         _uiState.update { it.copy(account = account, accountMissing = false) }
     }
 
-    fun onPasswordChange(password: String) {
+    private fun onPasswordChange(password: String) {
         _uiState.update { it.copy(password = password, passwordMissing = false) }
     }
 
-    fun onServerChange(server: String) {
+    private fun onServerChange(server: String) {
         _uiState.update { it.copy(server = server, serverMissing = false) }
     }
 
@@ -43,7 +54,7 @@ class CalendarConnectViewModel(
      * The primary button. It is never disabled, so tapping it early says what is missing. A
      * failure keeps everything typed: the fix is usually one field, not all of them.
      */
-    fun connect() {
+    private fun connect() {
         val state = _uiState.value
         if (state.status == CalendarConnectStatus.Checking) return
 
