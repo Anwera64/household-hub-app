@@ -5,6 +5,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.members.MembersAction
 import com.homelab.household.presentation.members.MembersStatus
 import com.homelab.household.presentation.members.MembersUiState
 import kotlin.test.Test
@@ -101,6 +102,24 @@ class MembersScreenTest {
                 doesNotSeeBlocks()
             }
         }
+    }
+
+    @Test
+    fun `GIVEN an admin looking at Liam's card WHEN reset PIN and then remove are tapped THEN both are sent for Liam`() {
+        val ready = MembersUiStateProvider().values.first { it.youAreAdmin && it.status == MembersStatus.Ready }
+        val liam = ready.rows.single { !it.isYou }
+        val actions = mutableListOf<MembersAction>()
+
+        runComposeUiTest {
+            membersContent(ready, onAction = { actions += it })
+
+            onMembers {
+                tapsResetPin()
+                tapsRemove()
+            }
+        }
+
+        assertEquals(listOf(MembersAction.ResetPin(liam), MembersAction.Remove(liam)), actions)
     }
 
     @Test

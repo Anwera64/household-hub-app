@@ -35,7 +35,6 @@ class ScreenActionTest {
             "launch/OfflineContent",
             "leavehousehold/LeaveHouseholdContent",
             "localnetwork/LocalNetworkContent",
-            "members/MembersContent",
             "pinapprove/PinApproveContent",
             "pinentry/PinEntryContent",
             "pinforgot/PinForgotContent",
