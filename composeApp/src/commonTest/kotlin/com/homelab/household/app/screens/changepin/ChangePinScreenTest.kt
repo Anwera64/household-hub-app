@@ -1,11 +1,15 @@
 package com.homelab.household.app.screens.changepin
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
+import com.homelab.household.presentation.changepin.ChangePinAction
 import com.homelab.household.presentation.changepin.ChangePinStatus
 import com.homelab.household.presentation.changepin.ChangePinUiState
 import kotlin.test.Test
@@ -76,6 +80,41 @@ class ChangePinScreenTest {
         }
     }
 
+    @Test
+    fun `GIVEN an empty form WHEN the member types the three PINs and taps change THEN each is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChangePinAction>()
+            var state by mutableStateOf(ChangePinUiState())
+            setContent {
+                StillTheme {
+                    ChangePinContent(
+                        state = state,
+                        onAction = { action ->
+                            actions += action
+                            state = typedInto(state, action)
+                        },
+                    )
+                }
+            }
+
+            onChangePin {
+                typesTheCurrentPin("135790")
+                typesTheNewPin("864209")
+                typesTheNewPinAgain("864200")
+                tapsChange()
+            }
+
+            assertEquals(
+                listOf(
+                    ChangePinAction.CurrentChange("135790"),
+                    ChangePinAction.NewChange("864209"),
+                    ChangePinAction.AgainChange("864200"),
+                    ChangePinAction.Change,
+                ),
+                actions,
+            )
+        }
+
     /**
      * A PIN being saved signs out the other devices, so the wait is worth showing.
      * Nothing is dimmed: the button keeps its colour, stays enabled, and a screen reader hears what
@@ -94,11 +133,7 @@ class ChangePinScreenTest {
                                 again = "864209",
                                 status = ChangePinStatus.Saving,
                             ),
-                        onCurrentChange = {},
-                        onNewChange = {},
-                        onAgainChange = {},
-                        onChange = {},
-                        onBack = {},
+                        onAction = {},
                     )
                 }
             }
@@ -116,11 +151,7 @@ class ChangePinScreenTest {
                     StillTheme {
                         ChangePinContent(
                             state = state,
-                            onCurrentChange = {},
-                            onNewChange = {},
-                            onAgainChange = {},
-                            onChange = {},
-                            onBack = {},
+                            onAction = {},
                         )
                     }
                 }
@@ -128,5 +159,16 @@ class ChangePinScreenTest {
                 onChangePin { seesTheTitle() }
             }
         }
+    }
+
+    /** What the ViewModel does with typing, so the fields keep what was typed. */
+    private fun typedInto(
+        state: ChangePinUiState,
+        action: ChangePinAction,
+    ) = when (action) {
+        is ChangePinAction.CurrentChange -> state.copy(current = action.pin)
+        is ChangePinAction.NewChange -> state.copy(new = action.pin)
+        is ChangePinAction.AgainChange -> state.copy(again = action.pin)
+        else -> state
     }
 }

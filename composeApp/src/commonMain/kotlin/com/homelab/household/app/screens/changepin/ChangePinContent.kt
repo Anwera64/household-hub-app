@@ -46,6 +46,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
+import com.homelab.household.presentation.changepin.ChangePinAction
 import com.homelab.household.presentation.changepin.ChangePinStatus
 import com.homelab.household.presentation.changepin.ChangePinUiState
 import com.homelab.household.presentation.changepin.CurrentPinError
@@ -61,11 +62,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ChangePinContent(
     state: ChangePinUiState,
-    onCurrentChange: (String) -> Unit,
-    onNewChange: (String) -> Unit,
-    onAgainChange: (String) -> Unit,
-    onChange: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (ChangePinAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == ChangePinStatus.Saving)
@@ -76,7 +73,12 @@ fun ChangePinContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.change_pin_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(ChangePinAction.Back) },
+                backDescription = stringResource(Res.string.change_pin_back),
+            )
+        },
         bottomBar = {
             Column(
                 modifier = Modifier
@@ -88,7 +90,7 @@ fun ChangePinContent(
                         stringResource(
                             if (waiting) Res.string.change_pin_saving else Res.string.change_pin_submit,
                         ),
-                    onClick = onChange,
+                    onClick = { onAction(ChangePinAction.Change) },
                     busy = waiting,
                     busyDescription = stringResource(Res.string.a11y_change_pin_saving),
                     modifier = Modifier.fillMaxWidth(),
@@ -111,7 +113,7 @@ fun ChangePinContent(
 
             PinField(
                 value = state.current,
-                onValueChange = onCurrentChange,
+                onValueChange = { onAction(ChangePinAction.CurrentChange(it)) },
                 label = stringResource(Res.string.change_pin_current),
                 contentDescription = stringResource(Res.string.change_pin_current),
                 error = state.currentError?.let { currentErrorText(it) },
@@ -120,7 +122,7 @@ fun ChangePinContent(
 
             PinField(
                 value = state.new,
-                onValueChange = onNewChange,
+                onValueChange = { onAction(ChangePinAction.NewChange(it)) },
                 label = stringResource(Res.string.change_pin_new),
                 contentDescription = stringResource(Res.string.change_pin_new),
                 helper = if (state.newError == null) stringResource(Res.string.change_pin_new_helper) else null,
@@ -130,7 +132,7 @@ fun ChangePinContent(
 
             PinField(
                 value = state.again,
-                onValueChange = onAgainChange,
+                onValueChange = { onAction(ChangePinAction.AgainChange(it)) },
                 label = stringResource(Res.string.change_pin_again),
                 contentDescription = stringResource(Res.string.change_pin_again),
                 placeholder = stringResource(Res.string.change_pin_again_placeholder),
@@ -194,11 +196,7 @@ private fun ChangePinContentPreview(
     HearthTheme {
         ChangePinContent(
             state = state,
-            onCurrentChange = {},
-            onNewChange = {},
-            onAgainChange = {},
-            onChange = {},
-            onBack = {},
+            onAction = {},
         )
     }
 }

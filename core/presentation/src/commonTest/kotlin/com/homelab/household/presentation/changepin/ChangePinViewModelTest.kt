@@ -39,9 +39,9 @@ class ChangePinViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun filledIn(viewModel: ChangePinViewModel) {
-        viewModel.onCurrentChange("135790")
-        viewModel.onNewChange("864209")
-        viewModel.onAgainChange("864209")
+        viewModel.onAction(ChangePinAction.CurrentChange("135790"))
+        viewModel.onAction(ChangePinAction.NewChange("864209"))
+        viewModel.onAction(ChangePinAction.AgainChange("864209"))
     }
 
     @Test
@@ -52,7 +52,7 @@ class ChangePinViewModelTest {
             filledIn(viewModel)
 
             viewModel.events.test {
-                viewModel.change()
+                viewModel.onAction(ChangePinAction.Change)
                 advanceUntilIdle()
 
                 assertEquals(ChangePinEvent.Changed, awaitItem())
@@ -64,11 +64,11 @@ class ChangePinViewModelTest {
     fun `GIVEN two different new pins WHEN changing the pin THEN the mismatch lands under the second field`() =
         runTest(testDispatcher) {
             val viewModel = ChangePinViewModel(changePin)
-            viewModel.onCurrentChange("135790")
-            viewModel.onNewChange("864209")
-            viewModel.onAgainChange("864200")
+            viewModel.onAction(ChangePinAction.CurrentChange("135790"))
+            viewModel.onAction(ChangePinAction.NewChange("864209"))
+            viewModel.onAction(ChangePinAction.AgainChange("864200"))
 
-            viewModel.change()
+            viewModel.onAction(ChangePinAction.Change)
             advanceUntilIdle()
 
             assertEquals(true, viewModel.uiState.value.againMismatch)
@@ -78,11 +78,11 @@ class ChangePinViewModelTest {
     fun `GIVEN a new pin that is not six digits WHEN changing the pin THEN the new pin field says so`() =
         runTest(testDispatcher) {
             val viewModel = ChangePinViewModel(changePin)
-            viewModel.onCurrentChange("135790")
-            viewModel.onNewChange("864")
-            viewModel.onAgainChange("864")
+            viewModel.onAction(ChangePinAction.CurrentChange("135790"))
+            viewModel.onAction(ChangePinAction.NewChange("864"))
+            viewModel.onAction(ChangePinAction.AgainChange("864"))
 
-            viewModel.change()
+            viewModel.onAction(ChangePinAction.Change)
             advanceUntilIdle()
 
             assertEquals(PinError.NotSixDigits, viewModel.uiState.value.newError)
@@ -95,7 +95,7 @@ class ChangePinViewModelTest {
             val viewModel = ChangePinViewModel(changePin)
             filledIn(viewModel)
 
-            viewModel.change()
+            viewModel.onAction(ChangePinAction.Change)
             advanceUntilIdle()
 
             assertEquals(CurrentPinError.Wrong(4), viewModel.uiState.value.currentError)
@@ -109,7 +109,7 @@ class ChangePinViewModelTest {
             val viewModel = ChangePinViewModel(changePin)
             filledIn(viewModel)
 
-            viewModel.change()
+            viewModel.onAction(ChangePinAction.Change)
             advanceTimeBy(1)
 
             assertEquals(ChangePinStatus.Locked(secondsLeft = 30), viewModel.uiState.value.status)
@@ -122,9 +122,21 @@ class ChangePinViewModelTest {
             val viewModel = ChangePinViewModel(changePin)
             filledIn(viewModel)
 
-            viewModel.change()
+            viewModel.onAction(ChangePinAction.Change)
             advanceUntilIdle()
 
             assertEquals(ChangePinStatus.Unreachable, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN the change pin screen WHEN the member goes back THEN the screen is left`() =
+        runTest(testDispatcher) {
+            val viewModel = ChangePinViewModel(changePin)
+
+            viewModel.events.test {
+                viewModel.onAction(ChangePinAction.Back)
+
+                assertEquals(ChangePinEvent.Back, awaitItem())
+            }
         }
 }
