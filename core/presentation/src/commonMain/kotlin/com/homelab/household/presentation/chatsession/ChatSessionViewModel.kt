@@ -133,6 +133,7 @@ class ChatSessionViewModel(
             ChatSessionAction.AcceptSecretOffer -> acceptSecretOffer()
             ChatSessionAction.DeclineSecretOffer -> declineSecretOffer()
             ChatSessionAction.Unlock -> leave(ChatSessionEvent.UnlockSecretChats(thenSend = false))
+            ChatSessionAction.ReloadChat -> reloadChat()
         }
     }
 
@@ -395,6 +396,16 @@ class ChatSessionViewModel(
         viewModelScope.launch { readSession(sessionId) }
     }
 
+    /**
+     * Try again on a chat that couldn't load. The failure stays on screen until the read answers,
+     * and a tap while it is still reading is let go.
+     */
+    private fun reloadChat() {
+        val sessionId = openedSessionId ?: return
+        if (_uiState.value.isLoading) return
+        loadSession(sessionId)
+    }
+
     /** Reads the chat from the hub onto the screen. False when it could not be read: the error says why. */
     private suspend fun readSession(sessionId: String): Boolean {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -409,6 +420,7 @@ class ChatSessionViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = false,
+                    loadFailure = null,
                     session = session,
                     lookedOverAt = lookedOverAt(session),
                     messages = messages,
@@ -426,14 +438,25 @@ class ChatSessionViewModel(
         } catch (e: SecretLockedException) {
             // A hub that reads a secret chat whole refuses it all: everything in it is secret.
             // Locked is a state of the chat, not a failure.
-            _uiState.update { it.copy(isLoading = false, isLocked = true, messages = emptyList()) }
+            _uiState.update {
+                it.copy(isLoading = false, loadFailure = null, isLocked = true, messages = emptyList())
+            }
             return false
         } catch (e: Throwable) {
             _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    errorMessage = e.message ?: "Failed to load session",
-                )
+                if (it.session == null && !it.isLocked) {
+                    // Nothing of the chat is on screen yet: the screen says why in its place, rather
+                    // than drawing a new chat that a Send would create.
+                    it.copy(
+                        isLoading = false,
+                        loadFailure = if (e is ServerOfflineException) LoadFailure.Unreachable else LoadFailure.Failed,
+                    )
+                } else {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = e.message ?: "Failed to load session",
+                    )
+                }
             }
             return false
         }

@@ -839,6 +839,10 @@
     <string name="conversation_try_again">Try again</string>
     <string name="conversation_unreachable_title">Couldn’t reach the agent</string>
     <string name="conversation_unreachable_line">It may be switched off right now. Your question arrived — trying again asks for the answer once it’s back.</string>
+    <string name="conversation_load_unreachable_title">Can’t reach your hub</string>
+    <string name="conversation_load_unreachable_line">This chat is kept on the hub, so there’s nothing to show until it’s back.</string>
+    <string name="conversation_load_failed_title">Couldn’t load this chat</string>
+    <string name="conversation_load_failed_line">The hub answered with an error. Try again in a moment.</string>
     <!-- Memory page (slice 5, canvas "Memory (slice 5)") -->
     <string name="profile_memory_section">What the agents know</string>
     <string name="profile_memories">Memories</string>
