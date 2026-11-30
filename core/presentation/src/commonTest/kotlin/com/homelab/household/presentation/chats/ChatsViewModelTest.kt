@@ -10,6 +10,7 @@ import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -120,7 +121,7 @@ class ChatsViewModelTest {
             viewModel.load()
             advanceUntilIdle()
 
-            viewModel.search("dinner")
+            viewModel.onAction(ChatsAction.Search("dinner"))
 
             assertEquals(
                 listOf("Saturday dinner", "Dinner party menu"),
@@ -141,7 +142,7 @@ class ChatsViewModelTest {
             viewModel.load()
             advanceUntilIdle()
 
-            viewModel.search("researcher")
+            viewModel.onAction(ChatsAction.Search("researcher"))
 
             assertEquals(
                 listOf("Jury panel references"),
@@ -161,7 +162,7 @@ class ChatsViewModelTest {
             viewModel.load()
             advanceUntilIdle()
 
-            viewModel.search("dinner")
+            viewModel.onAction(ChatsAction.Search("dinner"))
 
             assertEquals(
                 listOf("Saturday dinner"),
@@ -182,7 +183,7 @@ class ChatsViewModelTest {
             viewModel.load()
             advanceUntilIdle()
 
-            viewModel.search("dinner")
+            viewModel.onAction(ChatsAction.Search("dinner"))
 
             assertEquals(
                 listOf("Saturday dinner"),
@@ -199,7 +200,7 @@ class ChatsViewModelTest {
             viewModel.load()
             advanceUntilIdle()
 
-            viewModel.search("boiler")
+            viewModel.onAction(ChatsAction.Search("boiler"))
 
             val state = viewModel.uiState.value
             assertTrue(state.hasNoMatches, "this draws \"No chats called ...\", not the empty state")
@@ -213,9 +214,9 @@ class ChatsViewModelTest {
                 listOf(session("s-1", "Saturday dinner"), session("s-2", "Groceries for the week"))
             viewModel.load()
             advanceUntilIdle()
-            viewModel.search("dinner")
+            viewModel.onAction(ChatsAction.Search("dinner"))
 
-            viewModel.cancelSearch()
+            viewModel.onAction(ChatsAction.CancelSearch)
 
             assertEquals(2, viewModel.uiState.value.visible.size)
             assertEquals("", viewModel.uiState.value.query)
@@ -229,7 +230,7 @@ class ChatsViewModelTest {
             viewModel.load()
             advanceUntilIdle()
 
-            viewModel.search("5080")
+            viewModel.onAction(ChatsAction.Search("5080"))
 
             assertEquals(
                 listOf("Is the 5080 worth it?"),
@@ -268,7 +269,7 @@ class ChatsViewModelTest {
     @Test
     fun `GIVEN secret chats open WHEN Lock now is tapped THEN every unlock is thrown away`() =
         runTest(testDispatcher) {
-            viewModel.lockNow()
+            viewModel.onAction(ChatsAction.LockNow)
 
             assertEquals(1, lockedNow)
         }
@@ -322,5 +323,44 @@ class ChatsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(ChatAge.Minutes(10), viewModel.uiState.value.ages["s-1"])
+        }
+
+    @Test
+    fun `GIVEN a hub that answers again WHEN try again is tapped THEN the list arrives`() =
+        runTest(testDispatcher) {
+            everySuspend { listSessions() } returns listOf(session("s-1", "Saturday dinner"))
+
+            viewModel.onAction(ChatsAction.Retry)
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("Saturday dinner"),
+                viewModel.uiState.value.visible
+                    .map { it.title },
+            )
+        }
+
+    @Test
+    fun `GIVEN the chats list WHEN a chat is tapped THEN that conversation opens`() =
+        runTest(testDispatcher) {
+            viewModel.onAction(ChatsAction.Open("s-1"))
+
+            assertEquals(ChatsEvent.Open("s-1"), viewModel.events.first())
+        }
+
+    @Test
+    fun `GIVEN a household that has never chatted WHEN start a chat is tapped THEN a new chat opens`() =
+        runTest(testDispatcher) {
+            viewModel.onAction(ChatsAction.NewChat)
+
+            assertEquals(ChatsEvent.NewChat, viewModel.events.first())
+        }
+
+    @Test
+    fun `GIVEN locked secret chats WHEN Unlock is tapped on the bar THEN the PIN pad opens`() =
+        runTest(testDispatcher) {
+            viewModel.onAction(ChatsAction.UnlockSecretChats)
+
+            assertEquals(ChatsEvent.UnlockSecretChats, viewModel.events.first())
         }
 }

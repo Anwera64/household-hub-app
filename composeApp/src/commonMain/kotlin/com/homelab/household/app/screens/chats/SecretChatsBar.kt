@@ -28,6 +28,7 @@ import com.homelab.household.app.resources.chats_secret_unlocked
 import com.homelab.household.app.resources.chats_secret_unlocked_line
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
+import com.homelab.household.presentation.chats.ChatsAction
 import com.homelab.household.presentation.chats.SecretBar
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -40,8 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SecretChatsBar(
     bar: SecretBar,
-    onUnlock: () -> Unit,
-    onLockNow: () -> Unit,
+    onAction: (ChatsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -101,14 +101,14 @@ fun SecretChatsBar(
         if (locked) {
             PrimaryButton(
                 text = stringResource(Res.string.chats_secret_unlock),
-                onClick = onUnlock,
+                onClick = { onAction(ChatsAction.UnlockSecretChats) },
                 lifted = false,
                 compact = true,
             )
         } else {
             SecondaryButton(
                 text = stringResource(Res.string.chats_secret_lock_now),
-                onClick = onLockNow,
+                onClick = { onAction(ChatsAction.LockNow) },
                 compact = true,
             )
         }

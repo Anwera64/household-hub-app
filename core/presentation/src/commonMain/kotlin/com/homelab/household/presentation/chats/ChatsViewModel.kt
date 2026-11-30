@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.homelab.household.domain.model.ConversationSession
 import com.homelab.household.domain.model.DeviceTimeZone
 import com.homelab.household.domain.usecase.ListSessionsUseCase
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -36,6 +38,11 @@ class ChatsViewModel(
     private val _uiState = MutableStateFlow(ChatsUiState())
     val uiState: StateFlow<ChatsUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<ChatsEvent>(Channel.BUFFERED)
+
+    /** The ways out of the list, once each. */
+    val events: Flow<ChatsEvent> = _events.receiveAsFlow()
+
     private var all: List<ConversationSession> = emptyList()
 
     init {
@@ -45,6 +52,23 @@ class ChatsViewModel(
                 load()
             }
         }
+    }
+
+    /** Everything the member does on the screen. */
+    fun onAction(action: ChatsAction) {
+        when (action) {
+            is ChatsAction.Search -> search(action.query)
+            ChatsAction.CancelSearch -> search("")
+            is ChatsAction.Open -> leave(ChatsEvent.Open(action.sessionId))
+            ChatsAction.NewChat -> leave(ChatsEvent.NewChat)
+            ChatsAction.Retry -> load()
+            ChatsAction.UnlockSecretChats -> leave(ChatsEvent.UnlockSecretChats)
+            ChatsAction.LockNow -> lockSecretChats()
+        }
+    }
+
+    private fun leave(event: ChatsEvent) {
+        _events.trySend(event)
     }
 
     fun load() {
@@ -69,13 +93,9 @@ class ChatsViewModel(
         }
     }
 
-    fun search(query: String) {
+    private fun search(query: String) {
         _uiState.update { it.copy(query = query, visible = matching(query)) }
     }
-
-    fun cancelSearch() = search("")
-
-    fun lockNow() = lockSecretChats()
 
     private fun agesOf(sessions: List<ConversationSession>): Map<String, ChatAge> {
         val now = clock.now()

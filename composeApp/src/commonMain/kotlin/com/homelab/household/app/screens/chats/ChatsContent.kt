@@ -49,6 +49,7 @@ import com.homelab.household.app.resources.chats_title
 import com.homelab.household.app.resources.chats_unreachable
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
+import com.homelab.household.presentation.chats.ChatsAction
 import com.homelab.household.presentation.chats.ChatsUiState
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -66,15 +67,9 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ChatsContent(
     state: ChatsUiState,
-    onSearch: (String) -> Unit,
-    onCancelSearch: () -> Unit,
-    onOpen: (String) -> Unit,
-    onNewChat: () -> Unit,
-    onRetry: () -> Unit,
+    onAction: (ChatsAction) -> Unit,
     tabs: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    onUnlockSecretChats: () -> Unit = {},
-    onLockNow: () -> Unit = {},
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
@@ -123,7 +118,7 @@ fun ChatsContent(
                     ) {
                         HearthTextField(
                             value = state.query,
-                            onValueChange = onSearch,
+                            onValueChange = { onAction(ChatsAction.Search(it)) },
                             label = null,
                             leadingIcon = HearthIcon.Search,
                             placeholder = stringResource(Res.string.chats_search_placeholder),
@@ -132,7 +127,7 @@ fun ChatsContent(
                         if (searching) {
                             SecondaryButton(
                                 text = stringResource(Res.string.chats_search_cancel),
-                                onClick = onCancelSearch,
+                                onClick = { onAction(ChatsAction.CancelSearch) },
                             )
                         }
                     }
@@ -167,7 +162,10 @@ fun ChatsContent(
                             style = type.body,
                             color = colors.textMuted,
                         )
-                        SecondaryButton(text = stringResource(Res.string.chats_retry), onClick = onRetry)
+                        SecondaryButton(
+                            text = stringResource(Res.string.chats_retry),
+                            onClick = { onAction(ChatsAction.Retry) },
+                        )
                     }
                 }
 
@@ -190,7 +188,7 @@ fun ChatsContent(
                         action =
                             EmptyStateAction(
                                 label = stringResource(Res.string.chats_empty_action),
-                                onClick = onNewChat,
+                                onClick = { onAction(ChatsAction.NewChat) },
                             ),
                     )
                 }
@@ -216,8 +214,7 @@ fun ChatsContent(
                             item(key = "secret-bar") {
                                 SecretChatsBar(
                                     bar = bar,
-                                    onUnlock = onUnlockSecretChats,
-                                    onLockNow = onLockNow,
+                                    onAction = onAction,
                                     modifier = Modifier.padding(bottom = HearthTheme.spacing.sm),
                                 )
                             }
@@ -249,7 +246,7 @@ fun ChatsContent(
                                 timestamp = chatAgeText(state.ages[session.id]),
                                 preview = session.lastMessagePreview,
                                 agentAvatar = session.agentAvatar,
-                                onClick = { onOpen(session.id) },
+                                onClick = { onAction(ChatsAction.Open(session.id)) },
                                 secretMark =
                                     when {
                                         session.isLocked -> stringResource(Res.string.chats_secret_chip_locked)
@@ -289,11 +286,7 @@ private fun ChatsContentPreview(
     HearthTheme {
         ChatsContent(
             state = state,
-            onSearch = {},
-            onCancelSearch = {},
-            onOpen = {},
-            onNewChat = {},
-            onRetry = {},
+            onAction = {},
             tabs = {},
         )
     }

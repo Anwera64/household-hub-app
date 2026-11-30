@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.homelab.household.app.util.ObserveEvents
+import com.homelab.household.presentation.chats.ChatsEvent
 import com.homelab.household.presentation.chats.ChatsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -24,15 +26,18 @@ fun ChatsScreen(
     // most likely to be coming back to look for, and back from the PIN the titles are open.
     LaunchedEffect(Unit) { viewModel.load() }
 
+    // The ways out of the list, each a tap the ViewModel turned into navigation.
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            is ChatsEvent.Open -> onOpen(event.sessionId)
+            ChatsEvent.NewChat -> onNewChat()
+            ChatsEvent.UnlockSecretChats -> onUnlockSecretChats()
+        }
+    }
+
     ChatsContent(
         state = state,
-        onSearch = viewModel::search,
-        onCancelSearch = viewModel::cancelSearch,
-        onOpen = onOpen,
-        onNewChat = onNewChat,
-        onRetry = viewModel::load,
-        onUnlockSecretChats = onUnlockSecretChats,
-        onLockNow = viewModel::lockNow,
+        onAction = viewModel::onAction,
         tabs = tabs,
         modifier = modifier,
     )

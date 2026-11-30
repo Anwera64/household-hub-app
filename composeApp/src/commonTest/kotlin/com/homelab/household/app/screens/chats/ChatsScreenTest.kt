@@ -2,6 +2,7 @@ package com.homelab.household.app.screens.chats
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
+import com.homelab.household.presentation.chats.ChatsAction
 import com.homelab.household.presentation.chats.ChatsUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,34 +58,34 @@ class ChatsScreenTest {
     @Test
     fun `GIVEN the chats list WHEN a row is tapped THEN that conversation opens`() =
         runComposeUiTest {
-            val opened = mutableListOf<String>()
-            chatsScreen(stateNamed("The list"), onOpen = { opened += it })
+            val actions = mutableListOf<ChatsAction>()
+            chatsScreen(stateNamed("The list"), onAction = { actions += it })
 
             onChats { tapsChat("Saturday dinner") }
 
-            assertEquals(listOf("s-1"), opened)
+            assertEquals(listOf<ChatsAction>(ChatsAction.Open("s-1")), actions)
         }
 
     @Test
     fun `GIVEN the chats list WHEN text is typed in the search field THEN the text reaches the view model`() =
         runComposeUiTest {
-            val typed = mutableListOf<String>()
-            chatsScreen(stateNamed("The list"), onSearch = { typed += it })
+            val actions = mutableListOf<ChatsAction>()
+            chatsScreen(stateNamed("The list"), onAction = { actions += it })
 
             onChats { typesInTheSearch("din") }
 
-            assertEquals(listOf("din"), typed)
+            assertEquals(listOf<ChatsAction>(ChatsAction.Search("din")), actions)
         }
 
     @Test
     fun `GIVEN a search in progress WHEN cancel is tapped THEN the search is cancelled`() =
         runComposeUiTest {
-            var cancelled = false
-            chatsScreen(stateNamed("Searching"), onCancelSearch = { cancelled = true })
+            val actions = mutableListOf<ChatsAction>()
+            chatsScreen(stateNamed("Searching"), onAction = { actions += it })
 
             onChats { tapsCancel() }
 
-            assertEquals(true, cancelled)
+            assertEquals(listOf<ChatsAction>(ChatsAction.CancelSearch), actions)
         }
 
     @Test
@@ -102,15 +103,15 @@ class ChatsScreenTest {
     @Test
     fun `GIVEN a household that has never chatted WHEN the list is shown and start a chat is tapped THEN the empty state shows and a new chat starts`() =
         runComposeUiTest {
-            var started = false
-            chatsScreen(stateNamed("Never chatted"), onNewChat = { started = true })
+            val actions = mutableListOf<ChatsAction>()
+            chatsScreen(stateNamed("Never chatted"), onAction = { actions += it })
 
             onChats {
                 seesNoChatsYet()
                 tapsStartAChat()
             }
 
-            assertEquals(true, started)
+            assertEquals(listOf<ChatsAction>(ChatsAction.NewChat), actions)
         }
 
     @Test
@@ -124,8 +125,8 @@ class ChatsScreenTest {
     @Test
     fun `GIVEN an unreachable hub WHEN the list is shown and try again is tapped THEN it says the hub is unreachable and retries`() =
         runComposeUiTest {
-            var retried = false
-            chatsScreen(stateNamed("Hub unreachable"), onRetry = { retried = true })
+            val actions = mutableListOf<ChatsAction>()
+            chatsScreen(stateNamed("Hub unreachable"), onAction = { actions += it })
 
             onChats {
                 seesTheHubIsUnreachable()
@@ -133,7 +134,7 @@ class ChatsScreenTest {
                 tapsTryAgain()
             }
 
-            assertEquals(true, retried)
+            assertEquals(listOf<ChatsAction>(ChatsAction.Retry), actions)
         }
 
     @Test
@@ -181,12 +182,12 @@ class ChatsScreenTest {
     @Test
     fun `GIVEN locked secret chats WHEN Unlock is tapped on the bar THEN the PIN is asked for`() =
         runComposeUiTest {
-            var unlocking = false
-            chatsScreen(stateNamed("Secret chats locked"), onUnlockSecretChats = { unlocking = true })
+            val actions = mutableListOf<ChatsAction>()
+            chatsScreen(stateNamed("Secret chats locked"), onAction = { actions += it })
 
             onChats { tapsUnlock() }
 
-            assertEquals(true, unlocking)
+            assertEquals(listOf<ChatsAction>(ChatsAction.UnlockSecretChats), actions)
         }
 
     @Test
@@ -205,11 +206,11 @@ class ChatsScreenTest {
     @Test
     fun `GIVEN secret chats unlocked WHEN Lock now is tapped THEN they are locked`() =
         runComposeUiTest {
-            var locked = false
-            chatsScreen(stateNamed("Secret chats unlocked"), onLockNow = { locked = true })
+            val actions = mutableListOf<ChatsAction>()
+            chatsScreen(stateNamed("Secret chats unlocked"), onAction = { actions += it })
 
             onChats { tapsLockNow() }
 
-            assertEquals(true, locked)
+            assertEquals(listOf<ChatsAction>(ChatsAction.LockNow), actions)
         }
 }
