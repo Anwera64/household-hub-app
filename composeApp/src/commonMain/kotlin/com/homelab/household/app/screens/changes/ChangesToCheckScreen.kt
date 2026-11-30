@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.homelab.household.app.util.ObserveEvents
+import com.homelab.household.presentation.memories.ChangesToCheckEvent
 import com.homelab.household.presentation.memories.ChangesToCheckViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -16,14 +18,12 @@ fun ChangesToCheckScreen(
     val viewModel: ChangesToCheckViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    ChangesToCheckContent(
-        state = state,
-        onBack = onBack,
-        onAnswer = viewModel::onAnswer,
-        onUndo = viewModel::onUndo,
-        onRetry = viewModel::load,
-        modifier = modifier,
-        onHeldAnswer = viewModel::onHeldAnswer,
-        onHeldUndo = viewModel::onHeldUndo,
-    )
+    // The way out of the page, a tap the ViewModel turned into navigation.
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            ChangesToCheckEvent.Back -> onBack()
+        }
+    }
+
+    ChangesToCheckContent(state = state, onAction = viewModel::onAction, modifier = modifier)
 }

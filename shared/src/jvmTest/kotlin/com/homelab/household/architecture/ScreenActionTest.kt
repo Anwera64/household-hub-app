@@ -31,7 +31,6 @@ class ScreenActionTest {
             "calendarconnect/CalendarConnectContent",
             "calendarconnect/GoogleCalendarSignInContent",
             "changepin/ChangePinContent",
-            "changes/ChangesToCheckContent",
             "firstrun/FirstRunContent",
             "invitecode/InviteCodeContent",
             "invitecreate/InviteCreateContent",

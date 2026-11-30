@@ -39,8 +39,7 @@ import com.homelab.household.app.resources.memories_try_again
 import com.homelab.household.app.resources.to_check_all
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
-import com.homelab.household.domain.model.HeldFactAnswer
-import com.homelab.household.domain.model.ProposalAnswer
+import com.homelab.household.presentation.memories.ChangesToCheckAction
 import com.homelab.household.presentation.memories.ChangesToCheckUiState
 import com.homelab.household.presentation.memories.MemoriesStatus
 import org.jetbrains.compose.resources.pluralStringResource
@@ -56,17 +55,17 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ChangesToCheckContent(
     state: ChangesToCheckUiState,
-    onBack: () -> Unit,
-    onAnswer: (String, ProposalAnswer) -> Unit,
-    onUndo: (String) -> Unit,
-    onRetry: () -> Unit,
+    onAction: (ChangesToCheckAction) -> Unit,
     modifier: Modifier = Modifier,
-    onHeldAnswer: (String, HeldFactAnswer) -> Unit = { _, _ -> },
-    onHeldUndo: (String) -> Unit = {},
 ) {
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.changes_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(ChangesToCheckAction.Back) },
+                backDescription = stringResource(Res.string.changes_back),
+            )
+        },
     ) { padding ->
         Box(
             modifier = Modifier
@@ -83,7 +82,9 @@ fun ChangesToCheckContent(
                         icon = HearthIcon.HubOffline,
                         title = stringResource(Res.string.memories_offline_title),
                         line = stringResource(Res.string.memories_offline_line),
-                        action = EmptyStateAction(stringResource(Res.string.memories_try_again), onRetry),
+                        action = EmptyStateAction(stringResource(Res.string.memories_try_again)) {
+                            onAction(ChangesToCheckAction.Retry)
+                        },
                     )
                 }
 
@@ -92,18 +93,14 @@ fun ChangesToCheckContent(
                         icon = HearthIcon.Error,
                         title = stringResource(Res.string.memories_failed_title),
                         line = stringResource(Res.string.memories_failed_line),
-                        action = EmptyStateAction(stringResource(Res.string.memories_try_again), onRetry),
+                        action = EmptyStateAction(stringResource(Res.string.memories_try_again)) {
+                            onAction(ChangesToCheckAction.Retry)
+                        },
                     )
                 }
 
                 MemoriesStatus.Ready -> {
-                    ChangeList(
-                        state = state,
-                        onAnswer = onAnswer,
-                        onUndo = onUndo,
-                        onHeldAnswer = onHeldAnswer,
-                        onHeldUndo = onHeldUndo,
-                    )
+                    ChangeList(state = state, onAction = onAction)
                 }
             }
         }
@@ -113,10 +110,7 @@ fun ChangesToCheckContent(
 @Composable
 private fun ChangeList(
     state: ChangesToCheckUiState,
-    onAnswer: (String, ProposalAnswer) -> Unit,
-    onUndo: (String) -> Unit,
-    onHeldAnswer: (String, HeldFactAnswer) -> Unit,
-    onHeldUndo: (String) -> Unit,
+    onAction: (ChangesToCheckAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // With no facts not saved yet the page reads as it always has: no section labels.
@@ -133,8 +127,8 @@ private fun ChangeList(
             items(state.held, key = { "held-${it.fact.id}" }) { row ->
                 HeldCard(
                     row = row,
-                    onAnswer = { answer -> onHeldAnswer(row.fact.id, answer) },
-                    onUndo = { onHeldUndo(row.fact.id) },
+                    onAnswer = { answer -> onAction(ChangesToCheckAction.HeldAnswer(row.fact.id, answer)) },
+                    onUndo = { onAction(ChangesToCheckAction.HeldUndo(row.fact.id)) },
                 )
             }
             if (state.toCheck.isNotEmpty()) {
@@ -146,8 +140,8 @@ private fun ChangeList(
         items(state.toCheck, key = { it.card.id }) { row ->
             ChangeCard(
                 row = row,
-                onAnswer = { answer -> onAnswer(row.card.id, answer) },
-                onUndo = { onUndo(row.card.id) },
+                onAnswer = { answer -> onAction(ChangesToCheckAction.Answer(row.card.id, answer)) },
+                onUndo = { onAction(ChangesToCheckAction.Undo(row.card.id)) },
             )
         }
         state.waitingByAnswerer.forEach { (name, rows) ->
@@ -253,6 +247,6 @@ private fun ChangesToCheckContentPreview(
     @PreviewParameter(ChangesToCheckUiStateProvider::class) state: ChangesToCheckUiState,
 ) {
     HearthTheme {
-        ChangesToCheckContent(state = state, onBack = {}, onAnswer = { _, _ -> }, onUndo = {}, onRetry = {})
+        ChangesToCheckContent(state = state, onAction = {})
     }
 }
