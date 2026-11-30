@@ -35,7 +35,6 @@ class ScreenActionTest {
             "chats/ChatsContent",
             "firstrun/FirstRunContent",
             "invitecode/InviteCodeContent",
-            "invitecreate/InviteCreateContent",
             "join/JoinContent",
             "launch/LaunchContent",
             "launch/OfflineContent",

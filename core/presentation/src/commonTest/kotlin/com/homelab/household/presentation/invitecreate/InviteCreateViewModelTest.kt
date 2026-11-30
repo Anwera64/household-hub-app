@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.invitecreate
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.NameTakenException
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.Invite
@@ -45,9 +46,9 @@ class InviteCreateViewModelTest {
         runTest(testDispatcher) {
             everySuspend { createInvite(any(), any()) } returns invite
             val viewModel = viewModel()
-            viewModel.onNameChange("Liam")
+            viewModel.onAction(InviteCreateAction.NameChanged("Liam"))
 
-            viewModel.create()
+            viewModel.onAction(InviteCreateAction.Create)
             advanceTimeBy(1)
 
             assertEquals(invite, viewModel.uiState.value.invite)
@@ -62,7 +63,7 @@ class InviteCreateViewModelTest {
         runTest(testDispatcher) {
             val viewModel = viewModel()
 
-            viewModel.create()
+            viewModel.onAction(InviteCreateAction.Create)
             advanceUntilIdle()
 
             assertEquals(NameError.Missing, viewModel.uiState.value.nameError)
@@ -73,9 +74,9 @@ class InviteCreateViewModelTest {
         runTest(testDispatcher) {
             everySuspend { createInvite(any(), any()) } throws NameTakenException()
             val viewModel = viewModel()
-            viewModel.onNameChange("Emma")
+            viewModel.onAction(InviteCreateAction.NameChanged("Emma"))
 
-            viewModel.create()
+            viewModel.onAction(InviteCreateAction.Create)
             advanceUntilIdle()
 
             assertEquals(NameError.Taken, viewModel.uiState.value.nameError)
@@ -86,10 +87,10 @@ class InviteCreateViewModelTest {
         runTest(testDispatcher) {
             everySuspend { createInvite(any(), any()) } returns invite.copy(isAdmin = true)
             val viewModel = viewModel()
-            viewModel.onNameChange("Noor")
-            viewModel.onAdminChange(true)
+            viewModel.onAction(InviteCreateAction.NameChanged("Noor"))
+            viewModel.onAction(InviteCreateAction.AdminChanged(true))
 
-            viewModel.create()
+            viewModel.onAction(InviteCreateAction.Create)
             advanceTimeBy(1)
 
             verifySuspend(VerifyMode.exactly(1)) { createInvite("Noor", true) }
@@ -100,8 +101,8 @@ class InviteCreateViewModelTest {
         runTest(testDispatcher) {
             everySuspend { createInvite(any(), any()) } returns invite.copy(expiresInSeconds = 2)
             val viewModel = viewModel()
-            viewModel.onNameChange("Liam")
-            viewModel.create()
+            viewModel.onAction(InviteCreateAction.NameChanged("Liam"))
+            viewModel.onAction(InviteCreateAction.Create)
             advanceTimeBy(3_000)
             assertEquals(InviteCreateStatus.Expired, viewModel.uiState.value.status)
         }
@@ -111,10 +112,10 @@ class InviteCreateViewModelTest {
         runTest(testDispatcher) {
             everySuspend { createInvite(any(), any()) } returns invite.copy(expiresInSeconds = 2)
             val viewModel = viewModel()
-            viewModel.onNameChange("Liam")
-            viewModel.create()
+            viewModel.onAction(InviteCreateAction.NameChanged("Liam"))
+            viewModel.onAction(InviteCreateAction.Create)
             advanceTimeBy(3_000)
-            viewModel.newCode()
+            viewModel.onAction(InviteCreateAction.NewCode)
             advanceTimeBy(1)
 
             assertEquals(InviteCreateStatus.Idle, viewModel.uiState.value.status)
@@ -130,11 +131,51 @@ class InviteCreateViewModelTest {
         runTest(testDispatcher) {
             everySuspend { createInvite(any(), any()) } throws ServerOfflineException()
             val viewModel = viewModel()
-            viewModel.onNameChange("Liam")
+            viewModel.onAction(InviteCreateAction.NameChanged("Liam"))
 
-            viewModel.create()
+            viewModel.onAction(InviteCreateAction.Create)
             advanceUntilIdle()
 
             assertEquals(InviteCreateStatus.Unreachable, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN the invite screen WHEN the admin goes back THEN the screen is told to leave`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(InviteCreateAction.Back)
+
+                assertEquals(InviteCreateEvent.Back, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN a code on screen WHEN the admin taps copy THEN the screen is told to copy that code`() =
+        runTest(testDispatcher) {
+            everySuspend { createInvite(any(), any()) } returns invite
+            val viewModel = viewModel()
+            viewModel.onAction(InviteCreateAction.NameChanged("Liam"))
+            viewModel.onAction(InviteCreateAction.Create)
+            advanceTimeBy(1)
+
+            viewModel.events.test {
+                viewModel.onAction(InviteCreateAction.Copy)
+
+                assertEquals(InviteCreateEvent.CopyCode("K7M2QP"), awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN no code yet WHEN copy is asked for THEN nothing is copied`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(InviteCreateAction.Copy)
+
+                expectNoEvents()
+            }
         }
 }

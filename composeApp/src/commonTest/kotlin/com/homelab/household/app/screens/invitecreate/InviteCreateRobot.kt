@@ -30,6 +30,7 @@ import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
+import com.homelab.household.presentation.invitecreate.InviteCreateAction
 import com.homelab.household.presentation.invitecreate.InviteCreateUiState
 import org.jetbrains.compose.resources.getString
 
@@ -120,19 +121,17 @@ fun ComposeUiTest.inviteCreateScreen(hub: FakeMembersHub) {
     }
 }
 
-/** The invite screen's content drawn for [state]. */
+/** The invite screen's content drawn for [state], handing what the admin does to [onAction]. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.inviteCreateContent(state: InviteCreateUiState) {
+fun ComposeUiTest.inviteCreateContent(
+    state: InviteCreateUiState,
+    onAction: (InviteCreateAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
             InviteCreateContent(
                 state = state,
-                onNameChange = {},
-                onAdminChange = {},
-                onCreate = {},
-                onNewCode = {},
-                onCopy = {},
-                onBack = {},
+                onAction = onAction,
             )
         }
     }

@@ -54,6 +54,7 @@ import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.asCountdown
 import com.homelab.household.app.util.rememberWaitPhase
 import com.homelab.household.presentation.firstrun.NameError
+import com.homelab.household.presentation.invitecreate.InviteCreateAction
 import com.homelab.household.presentation.invitecreate.InviteCreateStatus
 import com.homelab.household.presentation.invitecreate.InviteCreateUiState
 import org.jetbrains.compose.resources.stringResource
@@ -67,12 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun InviteCreateContent(
     state: InviteCreateUiState,
-    onNameChange: (String) -> Unit,
-    onAdminChange: (Boolean) -> Unit,
-    onCreate: () -> Unit,
-    onNewCode: () -> Unit,
-    onCopy: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (InviteCreateAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == InviteCreateStatus.Creating)
@@ -86,7 +82,7 @@ fun InviteCreateContent(
         modifier = modifier,
         header = {
             HearthTopBar(
-                onBack = onBack,
+                onBack = { onAction(InviteCreateAction.Back) },
                 backDescription = stringResource(Res.string.invite_create_back),
                 title = stringResource(Res.string.invite_create_title),
             )
@@ -101,7 +97,7 @@ fun InviteCreateContent(
         ) {
             HearthTextField(
                 value = state.name,
-                onValueChange = onNameChange,
+                onValueChange = { onAction(InviteCreateAction.NameChanged(it)) },
                 label = stringResource(Res.string.invite_create_name_label),
                 contentDescription = stringResource(Res.string.invite_create_name_label),
                 helper = if (state.nameError == null) stringResource(Res.string.invite_create_name_helper) else null,
@@ -136,7 +132,7 @@ fun InviteCreateContent(
                     }
                     HearthSwitch(
                         checked = state.isAdmin,
-                        onCheckedChange = onAdminChange,
+                        onCheckedChange = { onAction(InviteCreateAction.AdminChanged(it)) },
                         contentDescription = stringResource(Res.string.invite_create_admin_label),
                     )
                 }
@@ -148,7 +144,7 @@ fun InviteCreateContent(
                         stringResource(
                             if (waiting) Res.string.invite_create_making else Res.string.invite_create_new_code,
                         ),
-                    onClick = onCreate,
+                    onClick = { onAction(InviteCreateAction.Create) },
                     busy = waiting,
                     busyDescription = stringResource(Res.string.a11y_invite_create_making),
                     modifier = Modifier.fillMaxWidth(),
@@ -174,7 +170,7 @@ fun InviteCreateContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md)) {
                     SecondaryButton(
                         text = stringResource(Res.string.invite_create_copy),
-                        onClick = onCopy,
+                        onClick = { onAction(InviteCreateAction.Copy) },
                         modifier = Modifier.weight(1f),
                     )
                     SecondaryButton(
@@ -182,7 +178,7 @@ fun InviteCreateContent(
                             stringResource(
                                 if (waiting) Res.string.invite_create_making else Res.string.invite_create_new_code,
                             ),
-                        onClick = onNewCode,
+                        onClick = { onAction(InviteCreateAction.NewCode) },
                         icon = HearthIcon.Retry,
                         busy = waiting,
                         busyDescription = stringResource(Res.string.a11y_invite_create_remaking),
@@ -229,12 +225,7 @@ private fun InviteCreateContentPreview(
     HearthTheme {
         InviteCreateContent(
             state = state,
-            onNameChange = {},
-            onAdminChange = {},
-            onCreate = {},
-            onNewCode = {},
-            onCopy = {},
-            onBack = {},
+            onAction = {},
         )
     }
 }
