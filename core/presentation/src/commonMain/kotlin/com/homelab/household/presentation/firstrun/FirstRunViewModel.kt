@@ -26,20 +26,30 @@ class FirstRunViewModel(
     private val _events = Channel<FirstRunEvent>(Channel.BUFFERED)
     val events: Flow<FirstRunEvent> = _events.receiveAsFlow()
 
-    fun onNameChange(name: String) {
+    fun onAction(action: FirstRunAction) {
+        when (action) {
+            is FirstRunAction.NameChanged -> onNameChange(action.name)
+            is FirstRunAction.PinChanged -> onPinChange(action.pin)
+            is FirstRunAction.SelectColour -> onColourSelect(action.colour)
+            FirstRunAction.Create -> create()
+            FirstRunAction.SignInInstead -> _events.trySend(FirstRunEvent.SignIn)
+        }
+    }
+
+    private fun onNameChange(name: String) {
         _uiState.update { it.copy(name = name, nameError = null) }
     }
 
-    fun onPinChange(pin: String) {
+    private fun onPinChange(pin: String) {
         _uiState.update { it.copy(pin = pin.filter { c -> c in '0'..'9' }.take(Pin.LENGTH), pinError = null) }
     }
 
-    fun onColourSelect(colour: String) {
+    private fun onColourSelect(colour: String) {
         _uiState.update { it.copy(colour = colour) }
     }
 
     /** The primary button. It is never disabled, so tapping it early says what's missing instead. */
-    fun create() {
+    private fun create() {
         val state = _uiState.value
         if (state.isCreating) return
 
