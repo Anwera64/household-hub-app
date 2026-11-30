@@ -21,16 +21,14 @@ fun CalendarChooseScreen(
 
     ObserveEvents(viewModel.events) { event ->
         when (event) {
+            CalendarChooseEvent.Back -> onBack()
             CalendarChooseEvent.Done -> onDone()
         }
     }
 
     CalendarChooseContent(
         state = state,
-        onBack = onBack,
-        onToggle = viewModel::onToggle,
-        onDone = viewModel::onDone,
-        onRetry = viewModel::load,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

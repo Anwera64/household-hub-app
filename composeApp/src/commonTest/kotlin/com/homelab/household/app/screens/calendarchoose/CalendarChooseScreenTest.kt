@@ -1,9 +1,15 @@
 package com.homelab.household.app.screens.calendarchoose
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.FakeMembersHub.FakeCalendarSource
+import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
+import com.homelab.household.domain.model.CalendarSource
+import com.homelab.household.presentation.calendarchoose.CalendarChooseAction
+import com.homelab.household.presentation.calendarchoose.CalendarChooseStatus
+import com.homelab.household.presentation.calendarchoose.CalendarChooseUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -82,6 +88,66 @@ class CalendarChooseScreenTest {
             }
             assertTrue(!done)
         }
+
+    @Test
+    fun `GIVEN work is read WHEN Emma turns it over THEN the list is asked to turn work over`() =
+        runScreenTest {
+            val actions = mutableListOf<CalendarChooseAction>()
+            calendarChooseContent(ready(), onAction = { actions += it })
+
+            onCalendarChoose { turnsOver("Work") }
+
+            assertEquals(listOf<CalendarChooseAction>(CalendarChooseAction.Toggle("c2")), actions)
+        }
+
+    @Test
+    fun `GIVEN the calendars are shown WHEN Emma is done THEN the list is asked to finish`() =
+        runScreenTest {
+            val actions = mutableListOf<CalendarChooseAction>()
+            calendarChooseContent(ready(), onAction = { actions += it })
+
+            onCalendarChoose { isDone() }
+
+            assertEquals(listOf<CalendarChooseAction>(CalendarChooseAction.Done), actions)
+        }
+
+    @Test
+    fun `GIVEN the account didn't answer WHEN Emma tries again THEN the list is asked to load again`() =
+        runScreenTest {
+            val actions = mutableListOf<CalendarChooseAction>()
+            calendarChooseContent(CalendarChooseUiState(status = CalendarChooseStatus.LoadFailed), onAction = {
+                actions +=
+                    it
+            })
+
+            onCalendarChoose {
+                seesTheAccountDidNotAnswer()
+                triesAgain()
+            }
+
+            assertEquals(listOf<CalendarChooseAction>(CalendarChooseAction.Retry), actions)
+        }
+
+    private fun ready() =
+        CalendarChooseUiState(
+            status = CalendarChooseStatus.Ready,
+            calendars =
+                listOf(
+                    CalendarSource(key = "c1", name = "Home", writable = true, picked = true),
+                    CalendarSource(key = "c2", name = "Work", writable = true, picked = true),
+                    CalendarSource(key = "c3", name = "Holidays in Spain", writable = false, picked = false),
+                ),
+        )
+
+    /** The list drawn from [state] alone, with each action handed to [onAction]. */
+    private fun ComposeUiTest.calendarChooseContent(
+        state: CalendarChooseUiState,
+        onAction: (CalendarChooseAction) -> Unit,
+    ) {
+        setContent {
+            StillTheme { CalendarChooseContent(state = state, onAction = onAction) }
+        }
+    }
 
     private companion object {
         const val WAIT = 5_000L
