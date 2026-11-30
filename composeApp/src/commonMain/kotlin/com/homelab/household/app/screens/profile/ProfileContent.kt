@@ -17,11 +17,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -79,6 +74,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.presentation.profile.CalendarRow
 import com.homelab.household.presentation.profile.MemoryCounts
+import com.homelab.household.presentation.profile.ProfileAction
 import com.homelab.household.presentation.profile.ProfileStatus
 import com.homelab.household.presentation.profile.ProfileUiState
 import org.jetbrains.compose.resources.pluralStringResource
@@ -96,54 +92,34 @@ private const val DEFAULT_COLOUR = "#3C6E4E"
 @Composable
 fun ProfileContent(
     state: ProfileUiState,
-    onBack: () -> Unit,
-    onMembers: () -> Unit,
-    onChangePin: () -> Unit,
-    onLeave: () -> Unit,
-    onSignOut: () -> Unit,
-    onCalendar: () -> Unit,
+    onAction: (ProfileAction) -> Unit,
     modifier: Modifier = Modifier,
-    onDisconnectCalendar: () -> Unit = {},
-    onChooseCalendars: () -> Unit = {},
-    onCalendarSignInAgain: () -> Unit = {},
-    onWhenAgentsAct: () -> Unit = {},
-    onMemories: () -> Unit = {},
-    onLocalNetwork: () -> Unit = {},
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
     val member = state.member
-    var sheet by rememberSaveable { mutableStateOf<CalendarSheetStep?>(null) }
     val calendar = state.calendar
 
+    // Only a connected calendar has a sheet: the ViewModel closes it once there is nothing to act on.
     if (calendar is CalendarRow.Connected) {
-        sheet?.let { step ->
+        state.calendarSheet?.let { step ->
             CalendarOptionsSheet(
                 row = calendar,
                 step = step,
                 disconnect = state.calendarDisconnect,
-                onChoose = {
-                    sheet = null
-                    onChooseCalendars()
-                },
-                onChange = {
-                    sheet = null
-                    onCalendar()
-                },
-                onAskToDisconnect = { sheet = CalendarSheetStep.ConfirmDisconnect },
-                onDisconnect = onDisconnectCalendar,
-                onDismiss = { sheet = null },
+                onAction = onAction,
             )
         }
-    }
-    // Disconnected (or not known any more): there is nothing left for the sheet to act on.
-    LaunchedEffect(calendar) {
-        if (calendar !is CalendarRow.Connected) sheet = null
     }
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.profile_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(ProfileAction.Back) },
+                backDescription = stringResource(Res.string.profile_back),
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -176,33 +152,36 @@ fun ProfileContent(
                 }
             }
 
-            MemorySection(counts = state.memoryCounts, onMemories = onMemories)
+            MemorySection(counts = state.memoryCounts, onMemories = { onAction(ProfileAction.Memories) })
 
             CalendarSection(
                 row = calendar,
-                onCalendar = onCalendar,
-                onCalendarOptions = { sheet = CalendarSheetStep.Options },
-                onSignInAgain = onCalendarSignInAgain,
+                onCalendar = { onAction(ProfileAction.ConnectCalendar) },
+                onCalendarOptions = { onAction(ProfileAction.OpenCalendarOptions) },
+                onSignInAgain = { onAction(ProfileAction.CalendarSignInAgain) },
             )
 
-            AgentsSection(automaticWrites = state.automaticWrites, onWhenAgentsAct = onWhenAgentsAct)
+            AgentsSection(
+                automaticWrites = state.automaticWrites,
+                onWhenAgentsAct = { onAction(ProfileAction.WhenAgentsAct) },
+            )
 
             BentoCard(modifier = Modifier.fillMaxWidth()) {
                 // Only while this phone blocks the hub at home: the fix after "Don't ask again" (#5).
                 if (state.localNetworkOff) {
-                    LocalNetworkRow(onClick = onLocalNetwork)
+                    LocalNetworkRow(onClick = { onAction(ProfileAction.LocalNetwork) })
                     HorizontalDivider(color = colors.outlineSoft)
                 }
                 SettingsRow(
                     label = stringResource(Res.string.profile_members),
                     icon = HearthIcon.Shared,
-                    onClick = onMembers,
+                    onClick = { onAction(ProfileAction.Members) },
                 )
                 HorizontalDivider(color = colors.outlineSoft)
                 SettingsRow(
                     label = stringResource(Res.string.profile_change_pin),
                     icon = HearthIcon.SecretLocked,
-                    onClick = onChangePin,
+                    onClick = { onAction(ProfileAction.ChangePin) },
                 )
                 HorizontalDivider(color = colors.outlineSoft)
                 // Dimming is for what cannot be opened, and the caption says why (design notes §2).
@@ -211,7 +190,7 @@ fun ProfileContent(
                     icon = HearthIcon.Delete,
                     caption = if (state.isSoleAdmin) stringResource(Res.string.profile_delete_blocked) else null,
                     enabled = !state.isSoleAdmin,
-                    onClick = onLeave,
+                    onClick = { onAction(ProfileAction.Leave) },
                 )
             }
 
@@ -221,7 +200,7 @@ fun ProfileContent(
 
             DestructiveButton(
                 text = stringResource(Res.string.profile_sign_out),
-                onClick = onSignOut,
+                onClick = { onAction(ProfileAction.SignOut) },
                 icon = HearthIcon.SignOut,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -574,14 +553,6 @@ private fun ProfileContentPreview(
     @PreviewParameter(ProfileUiStateProvider::class) state: ProfileUiState,
 ) {
     HearthTheme {
-        ProfileContent(
-            state = state,
-            onBack = {},
-            onMembers = {},
-            onChangePin = {},
-            onLeave = {},
-            onSignOut = {},
-            onCalendar = {},
-        )
+        ProfileContent(state = state, onAction = {})
     }
 }

@@ -48,6 +48,44 @@ class ProfileViewModel(
         load()
     }
 
+    fun onAction(action: ProfileAction) {
+        when (action) {
+            ProfileAction.Back -> leave(ProfileEvent.Back)
+            ProfileAction.Members -> leave(ProfileEvent.Members)
+            ProfileAction.ChangePin -> leave(ProfileEvent.ChangePin)
+            ProfileAction.Leave -> leave(ProfileEvent.Leave)
+            ProfileAction.SignOut -> signOut()
+            ProfileAction.ConnectCalendar -> leaveTheCalendarSheet(ProfileEvent.ConnectCalendar)
+            ProfileAction.ChooseCalendars -> leaveTheCalendarSheet(ProfileEvent.ChooseCalendars)
+            ProfileAction.CalendarSignInAgain -> leave(ProfileEvent.CalendarSignInAgain)
+            ProfileAction.WhenAgentsAct -> leave(ProfileEvent.WhenAgentsAct)
+            ProfileAction.Memories -> leave(ProfileEvent.Memories)
+            ProfileAction.LocalNetwork -> leave(ProfileEvent.FixLocalNetwork)
+            ProfileAction.OpenCalendarOptions -> showCalendarSheet(CalendarSheetStep.Options)
+            ProfileAction.AskToDisconnectCalendar -> showCalendarSheet(CalendarSheetStep.ConfirmDisconnect)
+            ProfileAction.DisconnectCalendar -> disconnectCalendar()
+            ProfileAction.DismissCalendarOptions -> closeCalendarSheet()
+        }
+    }
+
+    private fun leave(event: ProfileEvent) {
+        _events.trySend(event)
+    }
+
+    private fun showCalendarSheet(step: CalendarSheetStep) {
+        _uiState.update { it.copy(calendarSheet = step) }
+    }
+
+    private fun closeCalendarSheet() {
+        _uiState.update { it.copy(calendarSheet = null) }
+    }
+
+    /** Choose and Change are offered in the sheet too: it closes behind them. */
+    private fun leaveTheCalendarSheet(event: ProfileEvent) {
+        closeCalendarSheet()
+        leave(event)
+    }
+
     /**
      * Also the "Try again" when the hub didn't answer.
      *
@@ -89,7 +127,10 @@ class ProfileViewModel(
                     onSuccess = { connection -> connection?.let(::rowOf) ?: CalendarRow.None },
                     onFailure = { CalendarRow.Unknown },
                 )
-            _uiState.update { it.copy(calendar = row) }
+            // Disconnected (or not known any more): there is nothing left for the sheet to act on.
+            _uiState.update {
+                it.copy(calendar = row, calendarSheet = it.calendarSheet.takeIf { row is CalendarRow.Connected })
+            }
         }
     }
 
@@ -136,13 +177,17 @@ class ProfileViewModel(
      * The row only changes once the hub has said yes. A failure leaves the calendar connected, since
      * that's still true, and says why.
      */
-    fun onDisconnectCalendar() {
+    private fun disconnectCalendar() {
         _uiState.update { it.copy(calendarDisconnect = CalendarDisconnect.Disconnecting) }
         viewModelScope.launch {
             runCatchingSafe { removeCalendar() }.fold(
                 onSuccess = {
                     _uiState.update {
-                        it.copy(calendar = CalendarRow.None, calendarDisconnect = CalendarDisconnect.Idle)
+                        it.copy(
+                            calendar = CalendarRow.None,
+                            calendarDisconnect = CalendarDisconnect.Idle,
+                            calendarSheet = null,
+                        )
                     }
                 },
                 onFailure = { error ->
@@ -175,7 +220,7 @@ class ProfileViewModel(
     private fun failureOf(error: Throwable): ProfileStatus =
         if (error is ServerOfflineException) ProfileStatus.Unreachable else ProfileStatus.Failed
 
-    fun onSignOut() {
+    private fun signOut() {
         viewModelScope.launch {
             logout()
             _events.send(ProfileEvent.SignedOut)

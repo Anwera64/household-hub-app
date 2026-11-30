@@ -50,10 +50,9 @@ import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.domain.model.CalendarProvider
 import com.homelab.household.presentation.profile.CalendarDisconnect
 import com.homelab.household.presentation.profile.CalendarRow
+import com.homelab.household.presentation.profile.CalendarSheetStep
+import com.homelab.household.presentation.profile.ProfileAction
 import org.jetbrains.compose.resources.stringResource
-
-/** Which half of the calendar sheet is showing. Disconnecting asks in the same sheet it was offered in. */
-enum class CalendarSheetStep { Options, ConfirmDisconnect }
 
 /**
  * What can be done to the connected calendar: change it, or disconnect it after saying what that
@@ -66,16 +65,12 @@ fun CalendarOptionsSheet(
     row: CalendarRow.Connected,
     step: CalendarSheetStep,
     disconnect: CalendarDisconnect,
-    onChoose: () -> Unit,
-    onChange: () -> Unit,
-    onAskToDisconnect: () -> Unit,
-    onDisconnect: () -> Unit,
-    onDismiss: () -> Unit,
+    onAction: (ProfileAction) -> Unit,
 ) {
     val colors = HearthTheme.colors
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { onAction(ProfileAction.DismissCalendarOptions) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = HearthShapes.sheet,
         containerColor = colors.surface,
@@ -84,11 +79,21 @@ fun CalendarOptionsSheet(
     ) {
         when (step) {
             CalendarSheetStep.Options -> {
-                OptionsStep(row = row, onChoose = onChoose, onChange = onChange, onAskToDisconnect = onAskToDisconnect)
+                OptionsStep(
+                    row = row,
+                    onChoose = { onAction(ProfileAction.ChooseCalendars) },
+                    onChange = { onAction(ProfileAction.ConnectCalendar) },
+                    onAskToDisconnect = { onAction(ProfileAction.AskToDisconnectCalendar) },
+                )
             }
 
             CalendarSheetStep.ConfirmDisconnect -> {
-                ConfirmStep(row = row, disconnect = disconnect, onDisconnect = onDisconnect, onKeep = onDismiss)
+                ConfirmStep(
+                    row = row,
+                    disconnect = disconnect,
+                    onDisconnect = { onAction(ProfileAction.DisconnectCalendar) },
+                    onKeep = { onAction(ProfileAction.DismissCalendarOptions) },
+                )
             }
         }
     }

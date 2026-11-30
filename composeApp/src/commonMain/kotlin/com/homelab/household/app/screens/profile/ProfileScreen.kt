@@ -55,33 +55,59 @@ fun ProfileScreen(
 
     ObserveEvents(viewModel.events) { event ->
         when (event) {
-            ProfileEvent.SignedOut -> onSignedOut()
+            ProfileEvent.SignedOut -> {
+                onSignedOut()
+            }
+
+            ProfileEvent.Back -> {
+                onBack()
+            }
+
+            ProfileEvent.Members -> {
+                onMembers()
+            }
+
+            ProfileEvent.ChangePin -> {
+                onChangePin()
+            }
+
+            ProfileEvent.Leave -> {
+                onLeave()
+            }
+
+            ProfileEvent.ConnectCalendar -> {
+                onCalendar()
+            }
+
+            ProfileEvent.ChooseCalendars -> {
+                onChooseCalendars()
+            }
+
+            ProfileEvent.CalendarSignInAgain -> {
+                onCalendarSignInAgain()
+            }
+
+            ProfileEvent.WhenAgentsAct -> {
+                onWhenAgentsAct()
+            }
+
+            ProfileEvent.Memories -> {
+                onMemories()
+            }
+
+            // The phone's own prompt or its Settings, which only the platform can open.
+            ProfileEvent.FixLocalNetwork -> {
+                if (localNetwork.canAskAgain()) {
+                    scope.launch {
+                        gate.onSystemPromptAnswered(localNetwork.ask())
+                        viewModel.loadLocalNetwork()
+                    }
+                } else {
+                    localNetwork.openSettings()
+                }
+            }
         }
     }
 
-    ProfileContent(
-        state = state,
-        onBack = onBack,
-        onMembers = onMembers,
-        onChangePin = onChangePin,
-        onLeave = onLeave,
-        onSignOut = viewModel::onSignOut,
-        onCalendar = onCalendar,
-        onChooseCalendars = onChooseCalendars,
-        onCalendarSignInAgain = onCalendarSignInAgain,
-        onWhenAgentsAct = onWhenAgentsAct,
-        onMemories = onMemories,
-        onLocalNetwork = {
-            if (localNetwork.canAskAgain()) {
-                scope.launch {
-                    gate.onSystemPromptAnswered(localNetwork.ask())
-                    viewModel.loadLocalNetwork()
-                }
-            } else {
-                localNetwork.openSettings()
-            }
-        },
-        modifier = modifier,
-        onDisconnectCalendar = viewModel::onDisconnectCalendar,
-    )
+    ProfileContent(state = state, onAction = viewModel::onAction, modifier = modifier)
 }

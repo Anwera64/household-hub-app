@@ -50,6 +50,7 @@ import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.domain.localnetwork.LocalNetworkStatus
+import com.homelab.household.presentation.profile.ProfileAction
 import com.homelab.household.presentation.profile.ProfileUiState
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -197,23 +198,15 @@ suspend fun ComposeUiTest.onProfile(block: suspend ProfileRobot.() -> Unit) {
     ProfileRobot(this).block()
 }
 
-/** Profile drawn from [state] alone, with no hub under it. */
+/** Profile drawn from [state] alone, with no hub under it, every action it sends handed to [onAction]. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.profileContent(state: ProfileUiState) {
+fun ComposeUiTest.profileContent(
+    state: ProfileUiState,
+    onAction: (ProfileAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
-            ProfileContent(
-                state = state,
-                onBack = {},
-                onMembers = {},
-                onChangePin = {},
-                onLeave = {},
-                onSignOut = {},
-                onCalendar = {},
-                onCalendarSignInAgain = {},
-                onWhenAgentsAct = {},
-                onMemories = {},
-            )
+            ProfileContent(state = state, onAction = onAction)
         }
     }
 }

@@ -240,7 +240,7 @@ class ProfileViewModelTest {
             advanceUntilIdle()
 
             viewModel.events.test {
-                viewModel.onSignOut()
+                viewModel.onAction(ProfileAction.SignOut)
                 advanceUntilIdle()
 
                 assertEquals(ProfileEvent.SignedOut, awaitItem())
@@ -320,7 +320,7 @@ class ProfileViewModelTest {
             val viewModel = connectedToIcloud()
             everySuspend { removeCalendar() } returns Unit
 
-            viewModel.onDisconnectCalendar()
+            viewModel.onAction(ProfileAction.DisconnectCalendar)
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.exactly(1)) { removeCalendar() }
@@ -334,7 +334,7 @@ class ProfileViewModelTest {
             val viewModel = connectedToIcloud()
             everySuspend { removeCalendar() } throws ServerOfflineException()
 
-            viewModel.onDisconnectCalendar()
+            viewModel.onAction(ProfileAction.DisconnectCalendar)
             advanceUntilIdle()
 
             assertEquals(
@@ -351,7 +351,7 @@ class ProfileViewModelTest {
             val hubAnswers = CompletableDeferred<Unit>()
             everySuspend { removeCalendar() } calls { hubAnswers.await() }
 
-            viewModel.onDisconnectCalendar()
+            viewModel.onAction(ProfileAction.DisconnectCalendar)
             runCurrent()
 
             assertEquals(CalendarDisconnect.Disconnecting, viewModel.uiState.value.calendarDisconnect)
@@ -380,6 +380,233 @@ class ProfileViewModelTest {
                 viewModel.uiState.value.calendar,
             )
         }
+
+    @Test
+    fun `GIVEN the profile WHEN back is tapped THEN it goes back`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.Back)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.Back, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN Members is tapped THEN the members list opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.Members)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.Members, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN Change PIN is tapped THEN changing the PIN opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.ChangePin)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.ChangePin, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN Delete my account is tapped THEN leaving the household opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.Leave)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.Leave, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN Connect a calendar is tapped THEN the calendar picker opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.ConnectCalendar)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.ConnectCalendar, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN Choose calendars is tapped THEN the list of calendars opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.ChooseCalendars)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.ChooseCalendars, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN Sign in again is tapped THEN the calendar sign-in opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.CalendarSignInAgain)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.CalendarSignInAgain, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN When agents act is tapped THEN When agents act opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.WhenAgentsAct)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.WhenAgentsAct, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the profile WHEN Memories is tapped THEN the memory page opens`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.Memories)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.Memories, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN local network access off WHEN its row is tapped THEN the phone is asked to let the hub in`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedProfile()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfileAction.LocalNetwork)
+                advanceUntilIdle()
+
+                assertEquals(ProfileEvent.FixLocalNetwork, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN a connected calendar WHEN its options are opened THEN the sheet offers what can be done to it`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud()
+
+            viewModel.onAction(ProfileAction.OpenCalendarOptions)
+
+            assertEquals(CalendarSheetStep.Options, viewModel.uiState.value.calendarSheet)
+        }
+
+    @Test
+    fun `GIVEN the calendar options WHEN Disconnect is tapped THEN the same sheet asks first`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud().withTheCalendarSheetOpen()
+
+            viewModel.onAction(ProfileAction.AskToDisconnectCalendar)
+
+            assertEquals(CalendarSheetStep.ConfirmDisconnect, viewModel.uiState.value.calendarSheet)
+            verifySuspend(VerifyMode.not) { removeCalendar() }
+        }
+
+    @Test
+    fun `GIVEN the calendar options WHEN they are dismissed THEN the sheet closes`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud().withTheCalendarSheetOpen()
+
+            viewModel.onAction(ProfileAction.DismissCalendarOptions)
+
+            assertEquals(null, viewModel.uiState.value.calendarSheet)
+        }
+
+    @Test
+    fun `GIVEN the calendar options WHEN Choose calendars is tapped THEN the sheet closes`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud().withTheCalendarSheetOpen()
+
+            viewModel.onAction(ProfileAction.ChooseCalendars)
+
+            assertEquals(null, viewModel.uiState.value.calendarSheet)
+        }
+
+    @Test
+    fun `GIVEN the calendar options WHEN Change is tapped THEN the sheet closes`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud().withTheCalendarSheetOpen()
+
+            viewModel.onAction(ProfileAction.ConnectCalendar)
+
+            assertEquals(null, viewModel.uiState.value.calendarSheet)
+        }
+
+    @Test
+    fun `GIVEN it asks to disconnect WHEN the hub agrees to the disconnect THEN the sheet closes`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud().withTheCalendarSheetOpen()
+            viewModel.onAction(ProfileAction.AskToDisconnectCalendar)
+            everySuspend { removeCalendar() } returns Unit
+
+            viewModel.onAction(ProfileAction.DisconnectCalendar)
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.uiState.value.calendarSheet)
+        }
+
+    @Test
+    fun `GIVEN it asks to disconnect WHEN the hub can't be reached THEN the question stays open`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud().withTheCalendarSheetOpen()
+            viewModel.onAction(ProfileAction.AskToDisconnectCalendar)
+            everySuspend { removeCalendar() } throws ServerOfflineException()
+
+            viewModel.onAction(ProfileAction.DisconnectCalendar)
+            advanceUntilIdle()
+
+            assertEquals(CalendarSheetStep.ConfirmDisconnect, viewModel.uiState.value.calendarSheet)
+        }
+
+    @Test
+    fun `GIVEN the calendar options open WHEN the calendar turns out to be gone THEN the sheet closes`() =
+        runTest(testDispatcher) {
+            val viewModel = connectedToIcloud().withTheCalendarSheetOpen()
+            everySuspend { getCalendar() } returns null
+
+            viewModel.loadCalendar()
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.uiState.value.calendarSheet)
+        }
+
+    private suspend fun TestScope.loadedProfile(): ProfileViewModel {
+        everySuspend { getCurrentUser() } returns emma
+        everySuspend { listHouseholdMembers() } returns listOf(emma, liam)
+        return viewModel().also { advanceUntilIdle() }
+    }
+
+    private fun ProfileViewModel.withTheCalendarSheetOpen() = apply { onAction(ProfileAction.OpenCalendarOptions) }
 
     private suspend fun TestScope.connectedToIcloud(): ProfileViewModel {
         everySuspend { getCurrentUser() } returns emma
