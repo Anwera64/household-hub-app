@@ -6,6 +6,7 @@ import com.homelab.household.app.testing.FakeJoinHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.InvitePreview
+import com.homelab.household.presentation.invitecode.InviteCodeAction
 import com.homelab.household.presentation.invitecode.InviteCodeStatus
 import com.homelab.household.presentation.invitecode.InviteCodeUiState
 import kotlin.test.Test
@@ -125,10 +126,7 @@ class InviteCodeScreenTest {
                 StillTheme {
                     InviteCodeContent(
                         state = InviteCodeUiState(code = "K7M2QP", status = InviteCodeStatus.Checking),
-                        onCodeChange = {},
-                        onContinue = {},
-                        onPaste = {},
-                        onBack = {},
+                        onAction = {},
                     )
                 }
             }
@@ -153,10 +151,7 @@ class InviteCodeScreenTest {
                 StillTheme {
                     InviteCodeContent(
                         state = InviteCodeUiState(code = "K7M2QP"),
-                        onCodeChange = {},
-                        onContinue = {},
-                        onPaste = {},
-                        onBack = {},
+                        onAction = {},
                     )
                 }
             }
@@ -179,10 +174,7 @@ class InviteCodeScreenTest {
                     StillTheme {
                         InviteCodeContent(
                             state = state,
-                            onCodeChange = {},
-                            onContinue = {},
-                            onPaste = {},
-                            onBack = {},
+                            onAction = {},
                         )
                     }
                 }
@@ -191,6 +183,51 @@ class InviteCodeScreenTest {
             }
         }
     }
+
+    @Test
+    fun `GIVEN an empty code field WHEN a code is typed THEN the typing is handed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<InviteCodeAction>()
+            setContent {
+                StillTheme {
+                    InviteCodeContent(state = InviteCodeUiState(), onAction = { actions += it })
+                }
+            }
+
+            onInviteCode { types("k7m2qp") }
+
+            assertEquals(listOf<InviteCodeAction>(InviteCodeAction.CodeChanged("K7M2QP")), actions)
+        }
+
+    @Test
+    fun `GIVEN a typed code WHEN continue is tapped THEN continue is handed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<InviteCodeAction>()
+            setContent {
+                StillTheme {
+                    InviteCodeContent(state = InviteCodeUiState(code = "K7M2QP"), onAction = { actions += it })
+                }
+            }
+
+            onInviteCode { tapsContinue() }
+
+            assertEquals(listOf<InviteCodeAction>(InviteCodeAction.Continue), actions)
+        }
+
+    @Test
+    fun `GIVEN the code boxes WHEN back is tapped THEN back is handed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<InviteCodeAction>()
+            setContent {
+                StillTheme {
+                    InviteCodeContent(state = InviteCodeUiState(), onAction = { actions += it })
+                }
+            }
+
+            onInviteCode { tapsBack() }
+
+            assertEquals(listOf<InviteCodeAction>(InviteCodeAction.Back), actions)
+        }
 
     private companion object {
         const val WAIT_MILLIS = 5_000L

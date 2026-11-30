@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.homelab.household.app.components.CodeBoxes
@@ -38,6 +39,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
+import com.homelab.household.presentation.invitecode.InviteCodeAction
 import com.homelab.household.presentation.invitecode.InviteCodeStatus
 import com.homelab.household.presentation.invitecode.InviteCodeUiState
 import org.jetbrains.compose.resources.stringResource
@@ -51,12 +53,10 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun InviteCodeContent(
     state: InviteCodeUiState,
-    onCodeChange: (String) -> Unit,
-    onPaste: () -> Unit,
-    onContinue: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (InviteCodeAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val clipboard = LocalClipboardManager.current
     val wait = rememberWaitPhase(state.status == InviteCodeStatus.Checking)
     val waiting = wait != WaitPhase.Hidden
 
@@ -65,7 +65,12 @@ fun InviteCodeContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.invite_code_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(InviteCodeAction.Back) },
+                backDescription = stringResource(Res.string.invite_code_back),
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -85,10 +90,14 @@ fun InviteCodeContent(
             ) {
                 CodeBoxes(
                     code = state.code,
-                    onCodeChange = onCodeChange,
+                    onCodeChange = { onAction(InviteCodeAction.CodeChanged(it)) },
                     contentDescription = stringResource(Res.string.invite_code_field),
                 )
-                SecondaryButton(text = stringResource(Res.string.invite_code_paste), onClick = onPaste)
+                // Codes are read out or sent over chat; pasting one is the common case, not the odd one.
+                SecondaryButton(
+                    text = stringResource(Res.string.invite_code_paste),
+                    onClick = { onAction(InviteCodeAction.Paste(clipboard.getText()?.text.orEmpty())) },
+                )
                 refusal(state.status)?.let { refusal ->
                     Text(refusal, style = type.caption, color = colors.error, textAlign = TextAlign.Center)
                 }
@@ -118,7 +127,7 @@ fun InviteCodeContent(
                             stringResource(
                                 if (waiting) Res.string.invite_code_checking else Res.string.invite_code_continue,
                             ),
-                        onClick = onContinue,
+                        onClick = { onAction(InviteCodeAction.Continue) },
                         busy = waiting,
                         busyDescription = stringResource(Res.string.a11y_invite_code_checking),
                         modifier = Modifier.fillMaxWidth(),
@@ -148,6 +157,6 @@ private fun InviteCodeContentPreview(
     @PreviewParameter(InviteCodeUiStateProvider::class) state: InviteCodeUiState,
 ) {
     HearthTheme {
-        InviteCodeContent(state = state, onCodeChange = {}, onPaste = {}, onContinue = {}, onBack = {})
+        InviteCodeContent(state = state, onAction = {})
     }
 }

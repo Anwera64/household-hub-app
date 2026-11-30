@@ -3,7 +3,6 @@ package com.homelab.household.app.screens.invitecode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.homelab.household.app.util.ObserveEvents
 import com.homelab.household.domain.model.InvitePreview
@@ -20,21 +19,17 @@ fun InviteCodeScreen(
 ) {
     val viewModel: InviteCodeViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val clipboard = LocalClipboardManager.current
 
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             is InviteCodeEvent.GoToJoin -> onInvite(event.preview, event.code)
+            InviteCodeEvent.Back -> onBack()
         }
     }
 
     InviteCodeContent(
         state = state,
-        onCodeChange = viewModel::onCodeChange,
-        // Codes are read out or sent over chat; pasting one is the common case, not the odd one.
-        onPaste = { viewModel.onCodeChange(clipboard.getText()?.text.orEmpty()) },
-        onContinue = viewModel::onContinue,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }
