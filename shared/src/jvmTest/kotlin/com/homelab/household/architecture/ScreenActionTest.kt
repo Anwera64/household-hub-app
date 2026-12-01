@@ -30,7 +30,6 @@ class ScreenActionTest {
             "calendarconnect/GoogleCalendarSignInContent",
             "launch/LaunchContent",
             "launch/OfflineContent",
-            "leavehousehold/LeaveHouseholdContent",
             "pinforgot/PinForgotContent",
             "placeholder/HomePlaceholderContent",
             "removemember/RemoveMemberContent",

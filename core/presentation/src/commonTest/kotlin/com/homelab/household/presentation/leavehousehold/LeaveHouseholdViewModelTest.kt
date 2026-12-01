@@ -41,10 +41,10 @@ class LeaveHouseholdViewModelTest {
         runTest(testDispatcher) {
             everySuspend { leaveHousehold(any()) } returns Unit
             val viewModel = viewModel()
-            viewModel.onPinChange("135790")
+            viewModel.onAction(LeaveHouseholdAction.PinChanged("135790"))
 
             viewModel.events.test {
-                viewModel.leave()
+                viewModel.onAction(LeaveHouseholdAction.Leave)
                 advanceUntilIdle()
 
                 assertEquals(LeaveHouseholdEvent.Left, awaitItem())
@@ -56,9 +56,9 @@ class LeaveHouseholdViewModelTest {
         runTest(testDispatcher) {
             everySuspend { leaveHousehold(any()) } throws WrongPinException(attemptsLeft = 4)
             val viewModel = viewModel()
-            viewModel.onPinChange("000000")
+            viewModel.onAction(LeaveHouseholdAction.PinChanged("000000"))
 
-            viewModel.leave()
+            viewModel.onAction(LeaveHouseholdAction.Leave)
             advanceUntilIdle()
 
             assertEquals(LeaveHouseholdStatus.WrongPin(4), viewModel.uiState.value.status)
@@ -69,9 +69,9 @@ class LeaveHouseholdViewModelTest {
         runTest(testDispatcher) {
             everySuspend { leaveHousehold(any()) } throws SoleAdminException()
             val viewModel = viewModel()
-            viewModel.onPinChange("135790")
+            viewModel.onAction(LeaveHouseholdAction.PinChanged("135790"))
 
-            viewModel.leave()
+            viewModel.onAction(LeaveHouseholdAction.Leave)
             advanceUntilIdle()
 
             assertEquals(LeaveHouseholdStatus.SoleAdmin, viewModel.uiState.value.status)
@@ -82,11 +82,24 @@ class LeaveHouseholdViewModelTest {
         runTest(testDispatcher) {
             everySuspend { leaveHousehold(any()) } throws ServerOfflineException()
             val viewModel = viewModel()
-            viewModel.onPinChange("135790")
+            viewModel.onAction(LeaveHouseholdAction.PinChanged("135790"))
 
-            viewModel.leave()
+            viewModel.onAction(LeaveHouseholdAction.Leave)
             advanceUntilIdle()
 
             assertEquals(LeaveHouseholdStatus.Unreachable, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN the leave screen WHEN back is tapped THEN the member goes back`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(LeaveHouseholdAction.Back)
+                advanceUntilIdle()
+
+                assertEquals(LeaveHouseholdEvent.Back, awaitItem())
+            }
         }
 }

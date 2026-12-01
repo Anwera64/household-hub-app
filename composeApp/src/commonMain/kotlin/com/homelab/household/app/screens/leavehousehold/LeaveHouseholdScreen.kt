@@ -21,15 +21,14 @@ fun LeaveHouseholdScreen(
 
     ObserveEvents(viewModel.events) { event ->
         when (event) {
+            LeaveHouseholdEvent.Back -> onBack()
             LeaveHouseholdEvent.Left -> onLeft()
         }
     }
 
     LeaveHouseholdContent(
         state = state,
-        onPinChange = viewModel::onPinChange,
-        onLeave = viewModel::leave,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

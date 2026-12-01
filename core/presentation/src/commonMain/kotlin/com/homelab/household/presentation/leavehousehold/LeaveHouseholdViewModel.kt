@@ -31,13 +31,20 @@ class LeaveHouseholdViewModel(
 
     private var countdown: Job? = null
 
-    fun onPinChange(pin: String) {
+    fun onAction(action: LeaveHouseholdAction) {
+        when (action) {
+            is LeaveHouseholdAction.PinChanged -> onPinChange(action.pin)
+            LeaveHouseholdAction.Leave -> leave()
+            LeaveHouseholdAction.Back -> _events.trySend(LeaveHouseholdEvent.Back)
+        }
+    }
+
+    private fun onPinChange(pin: String) {
         if (_uiState.value.status is LeaveHouseholdStatus.Locked) return
         _uiState.update { it.copy(pin = pin.filter { c -> c in '0'..'9' }.take(Pin.LENGTH)) }
     }
 
-    /** The destructive button. It is never disabled, so tapping it early says what is missing. */
-    fun leave() {
+    private fun leave() {
         val state = _uiState.value
         when (state.status) {
             is LeaveHouseholdStatus.Leaving, is LeaveHouseholdStatus.Locked -> return
