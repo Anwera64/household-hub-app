@@ -70,6 +70,7 @@ import com.homelab.household.domain.model.ToolAction
 import com.homelab.household.domain.model.ToolApproval
 import com.homelab.household.presentation.whenagentsact.SaveFailure
 import com.homelab.household.presentation.whenagentsact.ToolGroup
+import com.homelab.household.presentation.whenagentsact.WhenAgentsActAction
 import com.homelab.household.presentation.whenagentsact.WhenAgentsActStatus
 import com.homelab.household.presentation.whenagentsact.WhenAgentsActUiState
 import org.jetbrains.compose.resources.StringResource
@@ -85,9 +86,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun WhenAgentsActContent(
     state: WhenAgentsActUiState,
-    onBack: () -> Unit,
-    onToggle: (tool: String, action: ToolAction, automatic: Boolean) -> Unit,
-    onRetry: () -> Unit,
+    onAction: (WhenAgentsActAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -95,7 +94,11 @@ fun WhenAgentsActContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.when_agents_act_back)) },
+        header = {
+            HearthTopBar(onBack = {
+                onAction(WhenAgentsActAction.Back)
+            }, backDescription = stringResource(Res.string.when_agents_act_back))
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -135,7 +138,7 @@ fun WhenAgentsActContent(
                 ) {
                     group.approvals.forEachIndexed { index, approval ->
                         if (index > 0) HorizontalDivider(color = colors.outlineSoft)
-                        WriteRow(approval = approval, onToggle = onToggle)
+                        WriteRow(approval = approval, onAction = onAction)
                     }
                 }
             }
@@ -151,7 +154,10 @@ fun WhenAgentsActContent(
                             Res.string.members_failed
                         }
                     Text(stringResource(words), style = type.caption, color = colors.error)
-                    SecondaryButton(text = stringResource(Res.string.when_agents_act_retry), onClick = onRetry)
+                    SecondaryButton(
+                        text = stringResource(Res.string.when_agents_act_retry),
+                        onClick = { onAction(WhenAgentsActAction.Retry) },
+                    )
                 }
             }
 
@@ -231,7 +237,7 @@ private fun ActionRow(
 @Composable
 private fun WriteRow(
     approval: ToolApproval,
-    onToggle: (tool: String, action: ToolAction, automatic: Boolean) -> Unit,
+    onAction: (WhenAgentsActAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(toolLabel(approval.tool, approval.action).permission)
@@ -241,7 +247,7 @@ private fun WriteRow(
         } else {
             HearthSwitch(
                 checked = approval.automatic,
-                onCheckedChange = { onToggle(approval.tool, approval.action, it) },
+                onCheckedChange = { onAction(WhenAgentsActAction.Toggle(approval.tool, approval.action, it)) },
                 contentDescription = label,
             )
         }
@@ -316,6 +322,6 @@ private fun WhenAgentsActContentPreview(
     @PreviewParameter(WhenAgentsActUiStateProvider::class) state: WhenAgentsActUiState,
 ) {
     HearthTheme {
-        WhenAgentsActContent(state = state, onBack = {}, onToggle = { _, _, _ -> }, onRetry = {})
+        WhenAgentsActContent(state = state, onAction = {})
     }
 }
