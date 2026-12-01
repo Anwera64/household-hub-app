@@ -8,4 +8,7 @@ sealed interface GoogleSignInEvent {
 
     /** The hub reached the calendar and kept it. */
     data object Connected : GoogleSignInEvent
+
+    /** The member left without signing in. */
+    data object Back : GoogleSignInEvent
 }

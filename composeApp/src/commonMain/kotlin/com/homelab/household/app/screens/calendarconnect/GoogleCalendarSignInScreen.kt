@@ -9,6 +9,7 @@ import com.homelab.household.app.platform.LocalExternalApps
 import com.homelab.household.app.util.ObserveEvents
 import com.homelab.household.domain.model.CalendarSignInResult
 import com.homelab.household.presentation.googlesignin.GoogleCalendarSignInViewModel
+import com.homelab.household.presentation.googlesignin.GoogleSignInAction
 import com.homelab.household.presentation.googlesignin.GoogleSignInEvent
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -30,20 +31,23 @@ fun GoogleCalendarSignInScreen(
             is GoogleSignInEvent.OpenBrowser -> {
                 scope.launch {
                     val returnedTo = externalApps.signInInBrowser(event.page, CalendarSignInResult.CALLBACK_SCHEME)
-                    viewModel.onBrowserReturned(returnedTo)
+                    viewModel.onAction(GoogleSignInAction.BrowserReturned(returnedTo))
                 }
             }
 
             GoogleSignInEvent.Connected -> {
                 onConnect()
             }
+
+            GoogleSignInEvent.Back -> {
+                onBack()
+            }
         }
     }
 
     GoogleCalendarSignInContent(
         state = state,
-        onSignIn = viewModel::signIn,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }
