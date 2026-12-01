@@ -6,9 +6,11 @@ import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.pinforgot.PinForgotAction
 import com.homelab.household.presentation.pinforgot.PinForgotStatus
 import com.homelab.household.presentation.pinforgot.PinForgotUiState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** A forgotten PIN, with the real stack under it; only the hub is faked. */
 @OptIn(ExperimentalTestApi::class)
@@ -50,8 +52,7 @@ class PinForgotScreenTest {
                 StillTheme {
                     PinForgotContent(
                         state = PinForgotUiState(member = emma, others = emptyList(), status = PinForgotStatus.Loading),
-                        onHaveCode = {},
-                        onBack = {},
+                        onAction = {},
                     )
                 }
             }
@@ -64,6 +65,26 @@ class PinForgotScreenTest {
     }
 
     @Test
+    fun `GIVEN somebody to ask WHEN have a code is tapped THEN it is sent`() {
+        val actions = mutableListOf<PinForgotAction>()
+
+        runComposeUiTest {
+            setContent {
+                StillTheme {
+                    PinForgotContent(
+                        state = PinForgotUiStateProvider().values.first(),
+                        onAction = { actions += it },
+                    )
+                }
+            }
+
+            onPinForgot { tapsHaveACode() }
+        }
+
+        assertEquals(listOf<PinForgotAction>(PinForgotAction.HaveCode), actions)
+    }
+
+    @Test
     fun `GIVEN every previewed state WHEN it is drawn THEN the title is there`() {
         val states = PinForgotUiStateProvider().values.toList()
 
@@ -71,7 +92,7 @@ class PinForgotScreenTest {
             runComposeUiTest {
                 setContent {
                     StillTheme {
-                        PinForgotContent(state = state, onHaveCode = {}, onBack = {})
+                        PinForgotContent(state = state, onAction = {})
                     }
                 }
 
