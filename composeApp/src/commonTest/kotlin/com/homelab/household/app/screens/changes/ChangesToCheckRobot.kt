@@ -48,6 +48,7 @@ import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
+import com.homelab.household.presentation.memories.ChangesToCheckAction
 import com.homelab.household.presentation.memories.ChangesToCheckUiState
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -232,10 +233,13 @@ fun ComposeUiTest.changesToCheckScreen(hub: FakeMembersHub) {
 
 /** Changes to check drawn from [state] alone. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.changesToCheckContent(state: ChangesToCheckUiState) {
+fun ComposeUiTest.changesToCheckContent(
+    state: ChangesToCheckUiState,
+    onAction: (ChangesToCheckAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
-            ChangesToCheckContent(state = state, onBack = {}, onAnswer = { _, _ -> }, onUndo = {}, onRetry = {})
+            ChangesToCheckContent(state = state, onAction = onAction)
         }
     }
 }

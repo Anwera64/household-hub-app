@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.memories
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.ChangeWithdrawnException
 import com.homelab.household.domain.exception.HeldFactGoneException
 import com.homelab.household.domain.exception.ServerOfflineException
@@ -119,7 +120,7 @@ class ChangesToCheckViewModelTest {
             assertEquals(MemoriesStatus.Unreachable, viewModel.uiState.value.status)
 
             everySuspend { getChanges() } returns changes
-            viewModel.load()
+            viewModel.onAction(ChangesToCheckAction.Retry)
             advanceUntilIdle()
 
             assertEquals(MemoriesStatus.Ready, viewModel.uiState.value.status)
@@ -134,10 +135,11 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onAnswer("p-sam", ProposalAnswer.UseNew)
+            viewModel.onAction(ChangesToCheckAction.Answer("p-sam", ProposalAnswer.UseNew))
             runCurrent()
             assertEquals(ChangeStatus.Saving(ProposalAnswer.UseNew), viewModel.uiState.value.row("p-sam").status)
-            viewModel.onAnswer("p-sam", ProposalAnswer.KeepStored) // a second tap while saving does nothing
+            // A second tap while saving does nothing.
+            viewModel.onAction(ChangesToCheckAction.Answer("p-sam", ProposalAnswer.KeepStored))
             gate.complete(Unit)
             advanceUntilIdle()
 
@@ -154,7 +156,7 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onAnswer("p-sam", ProposalAnswer.KeepBoth)
+            viewModel.onAction(ChangesToCheckAction.Answer("p-sam", ProposalAnswer.KeepBoth))
             advanceUntilIdle()
 
             assertEquals(ChangeStatus.Open(failed = true), viewModel.uiState.value.row("p-sam").status)
@@ -168,7 +170,7 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onAnswer("p-boiler", ProposalAnswer.UseNew)
+            viewModel.onAction(ChangesToCheckAction.Answer("p-boiler", ProposalAnswer.UseNew))
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.exactly(0)) { answerChange(any(), any()) }
@@ -183,10 +185,10 @@ class ChangesToCheckViewModelTest {
             everySuspend { undoAnswer("p-sam") } returns Unit
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onAnswer("p-sam", ProposalAnswer.KeepStored)
+            viewModel.onAction(ChangesToCheckAction.Answer("p-sam", ProposalAnswer.KeepStored))
             advanceUntilIdle()
 
-            viewModel.onUndo("p-sam")
+            viewModel.onAction(ChangesToCheckAction.Undo("p-sam"))
             advanceUntilIdle()
 
             assertEquals(ChangeStatus.Open(), viewModel.uiState.value.row("p-sam").status)
@@ -202,10 +204,10 @@ class ChangesToCheckViewModelTest {
             everySuspend { undoAnswer(any()) } throws ServerOfflineException("offline")
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onAnswer("p-sam", ProposalAnswer.UseNew)
+            viewModel.onAction(ChangesToCheckAction.Answer("p-sam", ProposalAnswer.UseNew))
             advanceUntilIdle()
 
-            viewModel.onUndo("p-sam")
+            viewModel.onAction(ChangesToCheckAction.Undo("p-sam"))
             advanceUntilIdle()
 
             assertEquals(
@@ -222,11 +224,25 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onAnswer("p-sam", ProposalAnswer.UseNew)
-            viewModel.onAnswer("p-office", ProposalAnswer.KeepStored)
+            viewModel.onAction(ChangesToCheckAction.Answer("p-sam", ProposalAnswer.UseNew))
+            viewModel.onAction(ChangesToCheckAction.Answer("p-office", ProposalAnswer.KeepStored))
             advanceUntilIdle()
 
             assertEquals(0, viewModel.uiState.value.openCount)
+        }
+
+    @Test
+    fun `GIVEN the page open WHEN the member goes back THEN the screen is told to leave`() =
+        runTest(testDispatcher) {
+            everySuspend { getChanges() } returns changes
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(ChangesToCheckAction.Back)
+
+                assertEquals(ChangesToCheckEvent.Back, awaitItem())
+            }
         }
 
     companion object {
@@ -287,7 +303,7 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onAnswer("p-sam", ProposalAnswer.UseNew)
+            viewModel.onAction(ChangesToCheckAction.Answer("p-sam", ProposalAnswer.UseNew))
             advanceUntilIdle()
 
             assertEquals(ChangeStatus.Withdrawn("Emma took this back."), viewModel.uiState.value.row("p-sam").status)
@@ -332,7 +348,7 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onHeldAnswer("h-dentist", HeldFactAnswer.Save)
+            viewModel.onAction(ChangesToCheckAction.HeldAnswer("h-dentist", HeldFactAnswer.Save))
             runCurrent()
             assertEquals(HeldStatus.Saving(HeldFactAnswer.Save), viewModel.uiState.value.heldRow("h-dentist").status)
             gate.complete(Unit)
@@ -350,7 +366,7 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onHeldAnswer("h-dentist", HeldFactAnswer.DontSave)
+            viewModel.onAction(ChangesToCheckAction.HeldAnswer("h-dentist", HeldFactAnswer.DontSave))
             advanceUntilIdle()
 
             assertEquals(HeldStatus.Open(failed = true), viewModel.uiState.value.heldRow("h-dentist").status)
@@ -368,7 +384,7 @@ class ChangesToCheckViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onHeldAnswer("h-dentist", HeldFactAnswer.Save)
+            viewModel.onAction(ChangesToCheckAction.HeldAnswer("h-dentist", HeldFactAnswer.Save))
             advanceUntilIdle()
 
             assertEquals(emptyList(), viewModel.uiState.value.held)
@@ -384,10 +400,10 @@ class ChangesToCheckViewModelTest {
             everySuspend { undoHeld("h-dentist") } returns Unit
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onHeldAnswer("h-dentist", HeldFactAnswer.Save)
+            viewModel.onAction(ChangesToCheckAction.HeldAnswer("h-dentist", HeldFactAnswer.Save))
             advanceUntilIdle()
 
-            viewModel.onHeldUndo("h-dentist")
+            viewModel.onAction(ChangesToCheckAction.HeldUndo("h-dentist"))
             advanceUntilIdle()
 
             assertEquals(HeldStatus.Open(), viewModel.uiState.value.heldRow("h-dentist").status)
@@ -402,10 +418,10 @@ class ChangesToCheckViewModelTest {
             everySuspend { undoHeld(any()) } throws ServerOfflineException("offline")
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onHeldAnswer("h-dentist", HeldFactAnswer.DontSave)
+            viewModel.onAction(ChangesToCheckAction.HeldAnswer("h-dentist", HeldFactAnswer.DontSave))
             advanceUntilIdle()
 
-            viewModel.onHeldUndo("h-dentist")
+            viewModel.onAction(ChangesToCheckAction.HeldUndo("h-dentist"))
             advanceUntilIdle()
 
             assertEquals(

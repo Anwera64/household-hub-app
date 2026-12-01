@@ -4,9 +4,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
+import com.homelab.household.domain.model.HeldFactAnswer
+import com.homelab.household.domain.model.ProposalAnswer
 import com.homelab.household.presentation.memories.ChangeStatus
+import com.homelab.household.presentation.memories.ChangesToCheckAction
 import com.homelab.household.presentation.memories.ChangesToCheckUiState
+import com.homelab.household.presentation.memories.HeldStatus
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** Changes to check, with the real stack under it; only the hub is faked. */
@@ -307,4 +312,83 @@ class ChangesToCheckScreenTest {
             }
         }
     }
+
+    /** A change and a fact not saved yet, both open. */
+    private val bothOpen =
+        ChangesToCheckUiStateProvider().values.first { state ->
+            state.held.size == 1 &&
+                state.toCheck.size == 1 &&
+                state.held.single().status is HeldStatus.Open &&
+                state.toCheck.single().status is ChangeStatus.Open
+        }
+    private val changeId = bothOpen.toCheck.single().card.id
+    private val heldId = bothOpen.held.single().fact.id
+
+    @Test
+    fun `GIVEN a change and a fact not saved yet WHEN Use new and Save are tapped THEN each is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChangesToCheckAction>()
+            changesToCheckContent(bothOpen, onAction = { actions += it })
+
+            onChangesToCheck {
+                usesNew()
+                saves()
+            }
+
+            assertEquals(
+                listOf(
+                    ChangesToCheckAction.Answer(changeId, ProposalAnswer.UseNew),
+                    ChangesToCheckAction.HeldAnswer(heldId, HeldFactAnswer.Save),
+                ),
+                actions,
+            )
+        }
+
+    @Test
+    fun `GIVEN a change and a fact not saved yet WHEN Keep stored and Don't save are tapped THEN each is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChangesToCheckAction>()
+            changesToCheckContent(bothOpen, onAction = { actions += it })
+
+            onChangesToCheck {
+                keepsStored()
+                doesNotSave()
+            }
+
+            assertEquals(
+                listOf(
+                    ChangesToCheckAction.Answer(changeId, ProposalAnswer.KeepStored),
+                    ChangesToCheckAction.HeldAnswer(heldId, HeldFactAnswer.DontSave),
+                ),
+                actions,
+            )
+        }
+
+    @Test
+    fun `GIVEN an answered change WHEN Undo is tapped THEN it is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChangesToCheckAction>()
+            val answered =
+                bothOpen.copy(
+                    toCheck = bothOpen.toCheck.map { it.copy(status = ChangeStatus.Done(ProposalAnswer.UseNew)) },
+                )
+            changesToCheckContent(answered, onAction = { actions += it })
+
+            onChangesToCheck { undoes() }
+
+            assertEquals(listOf<ChangesToCheckAction>(ChangesToCheckAction.Undo(changeId)), actions)
+        }
+
+    @Test
+    fun `GIVEN a saved fact WHEN Undo is tapped THEN it is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChangesToCheckAction>()
+            val saved =
+                bothOpen.copy(held = bothOpen.held.map { it.copy(status = HeldStatus.Done(HeldFactAnswer.Save)) })
+            changesToCheckContent(saved, onAction = { actions += it })
+
+            onChangesToCheck { undoes() }
+
+            assertEquals(listOf<ChangesToCheckAction>(ChangesToCheckAction.HeldUndo(heldId)), actions)
+        }
 }
