@@ -12,9 +12,12 @@ import com.homelab.household.domain.usecase.RestoreChangeUseCase
 import com.homelab.household.domain.usecase.RestoreMemoryUseCase
 import com.homelab.household.domain.usecase.WithdrawChangeUseCase
 import com.homelab.household.domain.util.runCatchingSafe
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -38,12 +41,31 @@ class MemoriesViewModel(
     private val _uiState = MutableStateFlow(MemoriesUiState())
     val uiState: StateFlow<MemoriesUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<MemoriesEvent>(Channel.BUFFERED)
+
+    /** The ways out of the page, once each. */
+    val events: Flow<MemoriesEvent> = _events.receiveAsFlow()
+
     init {
         load()
     }
 
+    /** Everything the member does on the page. */
+    fun onAction(action: MemoriesAction) {
+        when (action) {
+            MemoriesAction.Back -> _events.trySend(MemoriesEvent.Back)
+            is MemoriesAction.SelectTab -> _uiState.update { it.copy(tab = action.tab) }
+            MemoriesAction.ChangesToCheck -> _events.trySend(MemoriesEvent.ChangesToCheck)
+            is MemoriesAction.Remove -> remove(action.memoryId)
+            is MemoriesAction.Undo -> undo(action.memoryId)
+            is MemoriesAction.Withdraw -> withdraw(action.changeId)
+            is MemoriesAction.UndoWithdraw -> undoWithdraw(action.changeId)
+            MemoriesAction.Retry -> load()
+        }
+    }
+
     /** Also the "Try again" when the hub didn't answer. */
-    fun load() {
+    private fun load() {
         _uiState.update { it.copy(status = MemoriesStatus.Loading) }
         viewModelScope.launch {
             runCatchingSafe { getMemoryPage() }.fold(
@@ -88,9 +110,7 @@ class MemoriesViewModel(
         }
     }
 
-    fun onTab(tab: MemoryTab) = _uiState.update { it.copy(tab = tab) }
-
-    fun onRemove(memoryId: String) {
+    private fun remove(memoryId: String) {
         val row = rowOf(memoryId) ?: return
         if (!row.item.canRemove || row.removed) return
         mark(memoryId, removed = true, clearFailure = true)
@@ -108,7 +128,7 @@ class MemoriesViewModel(
         }
     }
 
-    fun onUndo(memoryId: String) {
+    private fun undo(memoryId: String) {
         if (rowOf(memoryId)?.removed != true) return
         mark(memoryId, removed = false, clearFailure = true)
         viewModelScope.launch {
@@ -126,7 +146,7 @@ class MemoriesViewModel(
     }
 
     /** ✕ on a waiting card: it turns into "Withdrawn · Undo" at once, as a removed row does. */
-    fun onWithdraw(changeId: String) {
+    private fun withdraw(changeId: String) {
         if (waitingOf(changeId)?.withdrawn != false) return
         markWithdrawn(changeId, withdrawn = true, clearFailure = true)
         viewModelScope.launch {
@@ -143,7 +163,7 @@ class MemoriesViewModel(
         }
     }
 
-    fun onUndoWithdraw(changeId: String) {
+    private fun undoWithdraw(changeId: String) {
         if (waitingOf(changeId)?.withdrawn != true) return
         markWithdrawn(changeId, withdrawn = false, clearFailure = true)
         viewModelScope.launch {

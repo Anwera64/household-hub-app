@@ -4,7 +4,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
+import com.homelab.household.presentation.memories.MemoriesAction
+import com.homelab.household.presentation.memories.MemoryTab
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -295,6 +298,61 @@ class MemoriesScreenTest {
                 seesMemory("Prefers dinner after 20:00 on weekdays.")
                 seesNothingMoved()
             }
+        }
+    }
+
+    // ---- what each tap sends, drawn from a previewed state --------------------------------------
+
+    private val provider = MemoriesUiStateProvider()
+
+    private fun stateNamed(name: String) =
+        provider.values.elementAt((0 until provider.values.count()).first { provider.getDisplayName(it) == name })
+
+    @Test
+    fun `GIVEN your memories WHEN X is tapped on one THEN it asks to remove that one`() {
+        runScreenTest {
+            val actions = mutableListOf<MemoriesAction>()
+            memoriesContent(stateNamed("Yours"), onAction = { actions += it })
+
+            onMemories { removes("Prefers dinner after 20:00 on weekdays.") }
+
+            assertEquals(listOf<MemoriesAction>(MemoriesAction.Remove("p1")), actions)
+        }
+    }
+
+    @Test
+    fun `GIVEN a removed memory WHEN Undo is tapped THEN it asks to bring that one back`() {
+        runScreenTest {
+            val actions = mutableListOf<MemoriesAction>()
+            memoriesContent(stateNamed("One removed, with Undo"), onAction = { actions += it })
+
+            onMemories { undoes() }
+
+            assertEquals(listOf<MemoriesAction>(MemoriesAction.Undo("p2")), actions)
+        }
+    }
+
+    @Test
+    fun `GIVEN Yours open WHEN Household is tapped THEN it asks for the Household tab`() {
+        runScreenTest {
+            val actions = mutableListOf<MemoriesAction>()
+            memoriesContent(stateNamed("Yours"), onAction = { actions += it })
+
+            onMemories { opensHousehold(count = 3) }
+
+            assertEquals(listOf<MemoriesAction>(MemoriesAction.SelectTab(MemoryTab.Household)), actions)
+        }
+    }
+
+    @Test
+    fun `GIVEN changes to check WHEN the band is tapped THEN it asks for Changes to check`() {
+        runScreenTest {
+            val actions = mutableListOf<MemoriesAction>()
+            memoriesContent(stateNamed("Changes to check"), onAction = { actions += it })
+
+            onMemories { opensTheBand() }
+
+            assertEquals(listOf<MemoriesAction>(MemoriesAction.ChangesToCheck), actions)
         }
     }
 }

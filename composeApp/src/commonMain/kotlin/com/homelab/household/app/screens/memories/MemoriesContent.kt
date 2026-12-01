@@ -90,6 +90,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.domain.model.MemoryOrigin
 import com.homelab.household.presentation.memories.LocalEventTime
+import com.homelab.household.presentation.memories.MemoriesAction
 import com.homelab.household.presentation.memories.MemoriesStatus
 import com.homelab.household.presentation.memories.MemoriesUiState
 import com.homelab.household.presentation.memories.MemoryActionFailure
@@ -110,15 +111,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun MemoriesContent(
     state: MemoriesUiState,
-    onBack: () -> Unit,
-    onTab: (MemoryTab) -> Unit,
-    onChangesToCheck: () -> Unit,
-    onRemove: (String) -> Unit,
-    onUndo: (String) -> Unit,
-    onRetry: () -> Unit,
+    onAction: (MemoriesAction) -> Unit,
     modifier: Modifier = Modifier,
-    onWithdraw: (String) -> Unit = {},
-    onUndoWithdraw: (String) -> Unit = {},
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
@@ -126,7 +120,12 @@ fun MemoriesContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.memories_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(MemoriesAction.Back) },
+                backDescription = stringResource(Res.string.memories_back),
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -143,7 +142,11 @@ fun MemoriesContent(
             }
 
             if (ready && state.showsBand) {
-                ChangesBand(toCheck = state.toCheck, held = state.held, onClick = onChangesToCheck)
+                ChangesBand(
+                    toCheck = state.toCheck,
+                    held = state.held,
+                    onClick = { onAction(MemoriesAction.ChangesToCheck) },
+                )
             }
 
             MemoryTabs(
@@ -160,7 +163,7 @@ fun MemoriesContent(
                     } else {
                         stringResource(Res.string.memories_tab_household_plain)
                     },
-                onTab = onTab,
+                onAction = onAction,
             )
 
             state.failure?.let { failure ->
@@ -189,7 +192,9 @@ fun MemoriesContent(
                             icon = HearthIcon.HubOffline,
                             title = stringResource(Res.string.memories_offline_title),
                             line = stringResource(Res.string.memories_offline_line),
-                            action = EmptyStateAction(stringResource(Res.string.memories_try_again), onRetry),
+                            action = EmptyStateAction(stringResource(Res.string.memories_try_again)) {
+                                onAction(MemoriesAction.Retry)
+                            },
                         )
                     }
 
@@ -198,7 +203,9 @@ fun MemoriesContent(
                             icon = HearthIcon.Error,
                             title = stringResource(Res.string.memories_failed_title),
                             line = stringResource(Res.string.memories_failed_line),
-                            action = EmptyStateAction(stringResource(Res.string.memories_try_again), onRetry),
+                            action = EmptyStateAction(stringResource(Res.string.memories_try_again)) {
+                                onAction(MemoriesAction.Retry)
+                            },
                         )
                     }
 
@@ -216,11 +223,8 @@ fun MemoriesContent(
                             MemoryList(
                                 rows = rows,
                                 household = household,
-                                onRemove = onRemove,
-                                onUndo = onUndo,
+                                onAction = onAction,
                                 waiting = waiting,
-                                onWithdraw = onWithdraw,
-                                onUndoWithdraw = onUndoWithdraw,
                             )
                         }
                     }
@@ -291,7 +295,7 @@ private fun MemoryTabs(
     chosen: MemoryTab,
     yours: String,
     household: String,
-    onTab: (MemoryTab) -> Unit,
+    onAction: (MemoriesAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -314,7 +318,11 @@ private fun MemoryTabs(
                     .heightIn(min = HearthTheme.size.touchTarget)
                     .clip(HearthShapes.button)
                     .background(if (selected) colors.primary else colors.surface)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onTab(tab) }),
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        onClick = { onAction(MemoriesAction.SelectTab(tab)) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -332,12 +340,9 @@ private fun MemoryTabs(
 private fun MemoryList(
     rows: List<MemoryRow>,
     household: Boolean,
-    onRemove: (String) -> Unit,
-    onUndo: (String) -> Unit,
+    onAction: (MemoriesAction) -> Unit,
     modifier: Modifier = Modifier,
     waiting: List<WaitingRow> = emptyList(),
-    onWithdraw: (String) -> Unit = {},
-    onUndoWithdraw: (String) -> Unit = {},
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -346,16 +351,23 @@ private fun MemoryList(
         // First: each waits on someone, and the memory it waits on is drawn in it rather than below.
         items(waiting, key = { "waiting-${it.change.id}" }) { card ->
             if (card.withdrawn) {
-                WithdrawnRow(content = card.change.content, onUndo = { onUndoWithdraw(card.change.id) })
+                WithdrawnRow(
+                    content = card.change.content,
+                    onUndo = { onAction(MemoriesAction.UndoWithdraw(card.change.id)) },
+                )
             } else {
-                WaitingCard(card = card, onWithdraw = { onWithdraw(card.change.id) })
+                WaitingCard(card = card, onWithdraw = { onAction(MemoriesAction.Withdraw(card.change.id)) })
             }
         }
         items(rows, key = { it.item.id }) { row ->
             if (row.removed) {
-                RemovedRow(row = row, onUndo = { onUndo(row.item.id) })
+                RemovedRow(row = row, onUndo = { onAction(MemoriesAction.Undo(row.item.id)) })
             } else {
-                MemoryCard(row = row, household = household, onRemove = { onRemove(row.item.id) })
+                MemoryCard(
+                    row = row,
+                    household = household,
+                    onRemove = { onAction(MemoriesAction.Remove(row.item.id)) },
+                )
             }
         }
         if (household) {
@@ -712,12 +724,7 @@ private fun MemoriesContentPreview(
     HearthTheme {
         MemoriesContent(
             state = state,
-            onBack = {},
-            onTab = {},
-            onChangesToCheck = {},
-            onRemove = {},
-            onUndo = {},
-            onRetry = {},
+            onAction = {},
         )
     }
 }

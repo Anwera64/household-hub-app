@@ -42,7 +42,6 @@ class ScreenActionTest {
             "leavehousehold/LeaveHouseholdContent",
             "localnetwork/LocalNetworkContent",
             "members/MembersContent",
-            "memories/MemoriesContent",
             "pinapprove/PinApproveContent",
             "pinentry/PinEntryContent",
             "pinforgot/PinForgotContent",
