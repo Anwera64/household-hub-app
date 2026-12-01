@@ -3,9 +3,11 @@ package com.homelab.household.app.screens.profilepicker
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeSignInHub
-import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.profilepicker.PickerStatus
+import com.homelab.household.presentation.profilepicker.ProfilePickerAction
+import com.homelab.household.presentation.profilepicker.ProfilePickerUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -85,16 +87,49 @@ class ProfilePickerScreenTest {
 
         states.forEach { state ->
             runComposeUiTest {
-                setContent {
-                    StillTheme {
-                        ProfilePickerContent(state = state, onSelectMember = {}, onRetry = {}, onInviteCode = {})
-                    }
-                }
+                profilePickerContent(state)
 
                 onProfilePicker { seesTheTitle() }
             }
         }
     }
+
+    @Test
+    fun `GIVEN Emma and Liam on the picker WHEN Liam's face is tapped THEN picking Liam is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ProfilePickerAction>()
+            val household = ProfilePickerUiState(PickerStatus.Loaded(listOf(emma, liam)))
+            profilePickerContent(household, onAction = { actions += it })
+
+            onProfilePicker { tapsTheFaceOf("Liam") }
+
+            assertEquals(listOf<ProfilePickerAction>(ProfilePickerAction.SelectMember(liam)), actions)
+        }
+
+    @Test
+    fun `GIVEN a hub that did not answer WHEN try again is tapped THEN trying again is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ProfilePickerAction>()
+            profilePickerContent(ProfilePickerUiState(PickerStatus.Unreachable), onAction = { actions += it })
+
+            onProfilePicker {
+                seesTheHubDidNotAnswer()
+                tapsTryAgain()
+            }
+
+            assertEquals(listOf<ProfilePickerAction>(ProfilePickerAction.Retry), actions)
+        }
+
+    @Test
+    fun `GIVEN the picker WHEN invite code is tapped THEN entering an invite code is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ProfilePickerAction>()
+            profilePickerContent(ProfilePickerUiState(PickerStatus.Loaded(listOf(emma))), onAction = { actions += it })
+
+            onProfilePicker { tapsInviteCode() }
+
+            assertEquals(listOf<ProfilePickerAction>(ProfilePickerAction.InviteCode), actions)
+        }
 
     private companion object {
         const val WAIT_MILLIS = 5_000L

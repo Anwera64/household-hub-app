@@ -37,6 +37,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.domain.model.Member
 import com.homelab.household.presentation.profilepicker.PickerStatus
+import com.homelab.household.presentation.profilepicker.ProfilePickerAction
 import com.homelab.household.presentation.profilepicker.ProfilePickerUiState
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -50,9 +51,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ProfilePickerContent(
     state: ProfilePickerUiState,
-    onSelectMember: (Member) -> Unit,
-    onRetry: () -> Unit,
-    onInviteCode: () -> Unit,
+    onAction: (ProfilePickerAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -70,7 +69,10 @@ fun ProfilePickerContent(
                     .padding(HearthTheme.spacing.xl),
                 contentAlignment = Alignment.Center,
             ) {
-                SecondaryButton(text = stringResource(Res.string.picker_invite_code), onClick = onInviteCode)
+                SecondaryButton(
+                    text = stringResource(Res.string.picker_invite_code),
+                    onClick = { onAction(ProfilePickerAction.InviteCode) },
+                )
             }
         },
     ) { padding ->
@@ -121,7 +123,7 @@ fun ProfilePickerContent(
                         verticalArrangement = Arrangement.spacedBy(HearthTheme.spacing.xxl),
                     ) {
                         status.members.forEach { member ->
-                            Face(member = member, onClick = { onSelectMember(member) })
+                            Face(member = member, onClick = { onAction(ProfilePickerAction.SelectMember(member)) })
                         }
                     }
                     Text(
@@ -133,11 +135,11 @@ fun ProfilePickerContent(
                 }
 
                 PickerStatus.Unreachable -> {
-                    Problem(stringResource(Res.string.picker_unreachable), onRetry)
+                    Problem(stringResource(Res.string.picker_unreachable), onAction)
                 }
 
                 PickerStatus.Failed -> {
-                    Problem(stringResource(Res.string.picker_failed), onRetry)
+                    Problem(stringResource(Res.string.picker_failed), onAction)
                 }
             }
         }
@@ -174,7 +176,7 @@ private fun Face(
 @Composable
 private fun Problem(
     message: String,
-    onRetry: () -> Unit,
+    onAction: (ProfilePickerAction) -> Unit,
 ) {
     val colors = HearthTheme.colors
     Column(
@@ -191,7 +193,7 @@ private fun Problem(
         )
         PrimaryButton(
             text = stringResource(Res.string.picker_retry),
-            onClick = onRetry,
+            onClick = { onAction(ProfilePickerAction.Retry) },
             icon = HearthIcon.Retry,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -204,6 +206,6 @@ private fun ProfilePickerContentPreview(
     @PreviewParameter(ProfilePickerUiStateProvider::class) state: ProfilePickerUiState,
 ) {
     HearthTheme {
-        ProfilePickerContent(state = state, onSelectMember = {}, onRetry = {}, onInviteCode = {})
+        ProfilePickerContent(state = state, onAction = {})
     }
 }

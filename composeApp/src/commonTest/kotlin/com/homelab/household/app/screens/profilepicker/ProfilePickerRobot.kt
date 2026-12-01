@@ -15,8 +15,11 @@ import com.homelab.household.app.resources.picker_retry
 import com.homelab.household.app.resources.picker_title
 import com.homelab.household.app.resources.picker_unreachable
 import com.homelab.household.app.testing.FakeSignInHub
+import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.profilepicker.ProfilePickerAction
+import com.homelab.household.presentation.profilepicker.ProfilePickerUiState
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
@@ -76,6 +79,19 @@ fun ComposeUiTest.profilePickerScreen(
     setContent {
         TestApp(hub.engine) {
             ProfilePickerScreen(onSelectMember = onSelectMember, onInviteCode = onInviteCode)
+        }
+    }
+}
+
+/** "Who's here?" drawn from [state] alone, every action it sends handed to [onAction]. */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.profilePickerContent(
+    state: ProfilePickerUiState,
+    onAction: (ProfilePickerAction) -> Unit = {},
+) {
+    setContent {
+        StillTheme {
+            ProfilePickerContent(state = state, onAction = onAction)
         }
     }
 }

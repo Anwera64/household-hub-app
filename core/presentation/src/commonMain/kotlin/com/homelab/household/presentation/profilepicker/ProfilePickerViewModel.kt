@@ -3,7 +3,6 @@ package com.homelab.household.presentation.profilepicker
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.homelab.household.domain.exception.ServerOfflineException
-import com.homelab.household.domain.model.Member
 import com.homelab.household.domain.usecase.ListMembersUseCase
 import com.homelab.household.domain.util.runCatchingSafe
 import kotlinx.coroutines.channels.Channel
@@ -28,8 +27,17 @@ class ProfilePickerViewModel(
         load()
     }
 
+    /** Everything the person does on the screen. */
+    fun onAction(action: ProfilePickerAction) {
+        when (action) {
+            is ProfilePickerAction.SelectMember -> leave(ProfilePickerEvent.GoToPin(action.member))
+            ProfilePickerAction.Retry -> load()
+            ProfilePickerAction.InviteCode -> leave(ProfilePickerEvent.InviteCode)
+        }
+    }
+
     /** Also the "Try again" when the hub didn't answer. */
-    fun load() {
+    private fun load() {
         _uiState.update { it.copy(status = PickerStatus.Loading) }
 
         viewModelScope.launch {
@@ -45,7 +53,7 @@ class ProfilePickerViewModel(
         }
     }
 
-    fun onSelectMember(member: Member) {
-        viewModelScope.launch { _events.send(ProfilePickerEvent.GoToPin(member)) }
+    private fun leave(event: ProfilePickerEvent) {
+        viewModelScope.launch { _events.send(event) }
     }
 }

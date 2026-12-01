@@ -36,7 +36,6 @@ class ScreenActionTest {
             "pinentry/PinEntryContent",
             "pinforgot/PinForgotContent",
             "placeholder/HomePlaceholderContent",
-            "profilepicker/ProfilePickerContent",
             "removemember/RemoveMemberContent",
             "resetpin/NewPinContent",
             "resetpin/ResetCodeContent",

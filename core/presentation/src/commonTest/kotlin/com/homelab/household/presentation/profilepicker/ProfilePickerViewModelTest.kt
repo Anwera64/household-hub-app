@@ -79,7 +79,7 @@ class ProfilePickerViewModelTest {
             advanceUntilIdle()
             everySuspend { listMembers() } returns listOf(emma)
 
-            viewModel.load()
+            viewModel.onAction(ProfilePickerAction.Retry)
             assertEquals(PickerStatus.Loading, viewModel.uiState.value.status)
             advanceUntilIdle()
 
@@ -94,10 +94,26 @@ class ProfilePickerViewModelTest {
             advanceUntilIdle()
 
             viewModel.events.test {
-                viewModel.onSelectMember(liam)
+                viewModel.onAction(ProfilePickerAction.SelectMember(liam))
                 advanceUntilIdle()
 
                 assertEquals(ProfilePickerEvent.GoToPin(liam), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `GIVEN the picker WHEN invite code is tapped THEN the screen goes to the invite code entry`() =
+        runTest(testDispatcher) {
+            everySuspend { listMembers() } returns listOf(emma)
+            val viewModel = ProfilePickerViewModel(listMembers)
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(ProfilePickerAction.InviteCode)
+                advanceUntilIdle()
+
+                assertEquals(ProfilePickerEvent.InviteCode, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
         }

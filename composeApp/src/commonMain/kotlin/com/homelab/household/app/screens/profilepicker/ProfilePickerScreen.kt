@@ -23,14 +23,13 @@ fun ProfilePickerScreen(
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             is ProfilePickerEvent.GoToPin -> onSelectMember(event.member)
+            ProfilePickerEvent.InviteCode -> onInviteCode()
         }
     }
 
     ProfilePickerContent(
         state = state,
-        onSelectMember = viewModel::onSelectMember,
-        onRetry = viewModel::load,
-        onInviteCode = onInviteCode,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }
