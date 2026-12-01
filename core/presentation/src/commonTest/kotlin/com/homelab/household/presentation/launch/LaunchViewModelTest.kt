@@ -189,7 +189,7 @@ class LaunchViewModelTest {
             val viewModel = viewModel()
             runCurrent()
 
-            viewModel.checkHub()
+            viewModel.onAction(LaunchAction.Retry)
 
             assertEquals(HubStatus.Checking, viewModel.uiState.value.status)
             assertNull(viewModel.uiState.value.retryInSeconds)
@@ -261,12 +261,124 @@ class LaunchViewModelTest {
             everySuspend { checkAuthStatusUseCase() } returns AuthStatus(isInitialized = true, memberCount = 1)
 
             viewModel.events.test {
-                viewModel.checkHub()
+                viewModel.onAction(LaunchAction.Retry)
                 advanceUntilIdle()
 
                 assertEquals(LaunchEvent.GoToSignIn, awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `GIVEN an offline hub WHEN the member taps Open Tailscale THEN the screen is told to open Tailscale`() =
+        runTest(testDispatcher) {
+            everySuspend { checkAuthStatusUseCase() } throws ServerOfflineException()
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.events.test {
+                viewModel.onAction(LaunchAction.OpenTailscale)
+                runCurrent()
+
+                assertEquals(LaunchEvent.OpenTailscale, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.stop()
+        }
+
+    @Test
+    fun `GIVEN local network access off WHEN the member taps Open settings THEN the screen is told to open the phone's settings`() =
+        runTest(testDispatcher) {
+            everySuspend { checkAuthStatusUseCase() } throws ServerOfflineException()
+            everySuspend { getLocalNetworkStatus() } returns LocalNetworkStatus.Off
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.events.test {
+                viewModel.onAction(LaunchAction.OpenSettings)
+                runCurrent()
+
+                assertEquals(LaunchEvent.OpenSettings, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.stop()
+        }
+
+    @Test
+    fun `GIVEN local network access off WHEN the member taps Turn it on THEN the screen is told to ask the phone`() =
+        runTest(testDispatcher) {
+            everySuspend { checkAuthStatusUseCase() } throws ServerOfflineException()
+            everySuspend { getLocalNetworkStatus() } returns LocalNetworkStatus.Off
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.events.test {
+                viewModel.onAction(LaunchAction.TurnOn)
+                runCurrent()
+
+                assertEquals(LaunchEvent.AskForLocalNetwork, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+            viewModel.stop()
+        }
+
+    @Test
+    fun `GIVEN local network access off WHEN the phone says yes THEN the hub is asked again now`() =
+        runTest(testDispatcher) {
+            everySuspend { checkAuthStatusUseCase() } throws ServerOfflineException()
+            everySuspend { getLocalNetworkStatus() } returns LocalNetworkStatus.Off
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.localNetworkAnswered(granted = true)
+
+            assertEquals(HubStatus.Checking, viewModel.uiState.value.status)
+            assertNull(viewModel.uiState.value.retryInSeconds)
+            viewModel.stop()
+        }
+
+    @Test
+    fun `GIVEN local network access off WHEN the phone says no THEN launch still says access is off and keeps counting down`() =
+        runTest(testDispatcher) {
+            everySuspend { checkAuthStatusUseCase() } throws ServerOfflineException()
+            everySuspend { getLocalNetworkStatus() } returns LocalNetworkStatus.Off
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.localNetworkAnswered(granted = false)
+
+            assertEquals(HubStatus.Unavailable(HubFailure.LocalNetworkOff), viewModel.uiState.value.status)
+            assertEquals(10, viewModel.uiState.value.retryInSeconds)
+            viewModel.stop()
+        }
+
+    /** Back from Settings: asked again now rather than at the end of the countdown. */
+    @Test
+    fun `GIVEN local network access off WHEN the member comes back to launch THEN the hub is asked again now`() =
+        runTest(testDispatcher) {
+            everySuspend { checkAuthStatusUseCase() } throws ServerOfflineException()
+            everySuspend { getLocalNetworkStatus() } returns LocalNetworkStatus.Off
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.onResumed()
+
+            assertEquals(HubStatus.Checking, viewModel.uiState.value.status)
+            viewModel.stop()
+        }
+
+    @Test
+    fun `GIVEN a hub with no route WHEN the member comes back to launch THEN the countdown carries on`() =
+        runTest(testDispatcher) {
+            everySuspend { checkAuthStatusUseCase() } throws ServerOfflineException()
+            val viewModel = viewModel()
+            runCurrent()
+
+            viewModel.onResumed()
+
+            assertEquals(HubStatus.Unavailable(HubFailure.NoRoute), viewModel.uiState.value.status)
+            assertEquals(10, viewModel.uiState.value.retryInSeconds)
+            viewModel.stop()
         }
 
     /** Every failure lands on the same offline screen, counting down — only the reason differs. */

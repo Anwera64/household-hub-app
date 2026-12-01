@@ -66,6 +66,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.presentation.launch.HubFailure
 import com.homelab.household.presentation.launch.HubStatus
+import com.homelab.household.presentation.launch.LaunchAction
 import com.homelab.household.presentation.launch.LaunchUiState
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,13 +74,13 @@ import org.jetbrains.compose.resources.stringResource
  * The first screen a signed-out phone shows. Fixed shape; the offline frame scrolls only when it
  * doesn't fit.
  *
- * Stateless — [LaunchScreen] owns the ViewModel and hands the state down.
+ * Stateless — [LaunchScreen] owns the ViewModel and hands the state down, and every tap goes to
+ * [onAction].
  */
 @Composable
 fun LaunchContent(
     state: LaunchUiState,
-    onRetry: () -> Unit,
-    onOpenTailscale: () -> Unit,
+    onAction: (LaunchAction) -> Unit,
     modifier: Modifier = Modifier,
     localNetworkFix: LocalNetworkFix = LocalNetworkFix(),
 ) {
@@ -93,8 +94,7 @@ fun LaunchContent(
                 reason = status.reason,
                 hubAddress = state.hubAddress,
                 retryInSeconds = state.retryInSeconds,
-                onRetry = onRetry,
-                onOpenTailscale = onOpenTailscale,
+                onAction = onAction,
                 localNetworkFix = localNetworkFix,
                 modifier = modifier,
             )
@@ -104,13 +104,12 @@ fun LaunchContent(
 
 /**
  * How the offline screen fixes local network access when that is the reason: the phone's own
- * question while Android can still ask, its Settings page otherwise, and where the switch is.
+ * question while Android can still ask ([LaunchAction.TurnOn]), its Settings page otherwise
+ * ([LaunchAction.OpenSettings]), and where the switch is.
  */
 data class LocalNetworkFix(
     val platform: SettingsPlatform = SettingsPlatform.Android,
     val canAskAgain: Boolean = false,
-    val onOpenSettings: () -> Unit = {},
-    val onTurnOn: () -> Unit = {},
 )
 
 /**
@@ -195,8 +194,7 @@ private fun OfflineContent(
     reason: HubFailure,
     hubAddress: String,
     retryInSeconds: Int?,
-    onRetry: () -> Unit,
-    onOpenTailscale: () -> Unit,
+    onAction: (LaunchAction) -> Unit,
     localNetworkFix: LocalNetworkFix,
     modifier: Modifier = Modifier,
 ) {
@@ -300,7 +298,7 @@ private fun OfflineContent(
                     !localNetworkOff -> {
                         PrimaryButton(
                             text = stringResource(Res.string.launch_retry),
-                            onClick = onRetry,
+                            onClick = { onAction(LaunchAction.Retry) },
                             icon = HearthIcon.Retry,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -309,7 +307,7 @@ private fun OfflineContent(
                     localNetworkFix.canAskAgain -> {
                         PrimaryButton(
                             text = stringResource(Res.string.local_network_turn_on),
-                            onClick = localNetworkFix.onTurnOn,
+                            onClick = { onAction(LaunchAction.TurnOn) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -317,7 +315,7 @@ private fun OfflineContent(
                     else -> {
                         PrimaryButton(
                             text = stringResource(Res.string.local_network_open_settings),
-                            onClick = localNetworkFix.onOpenSettings,
+                            onClick = { onAction(LaunchAction.OpenSettings) },
                             icon = HearthIcon.Settings,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -325,7 +323,7 @@ private fun OfflineContent(
                 }
                 SecondaryButton(
                     text = stringResource(Res.string.launch_open_tailscale),
-                    onClick = onOpenTailscale,
+                    onClick = { onAction(LaunchAction.OpenTailscale) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -453,6 +451,6 @@ private fun LaunchContentPreview(
     @PreviewParameter(LaunchUiStateProvider::class) state: LaunchUiState,
 ) {
     HearthTheme {
-        LaunchContent(state = state, onRetry = {}, onOpenTailscale = {})
+        LaunchContent(state = state, onAction = {})
     }
 }

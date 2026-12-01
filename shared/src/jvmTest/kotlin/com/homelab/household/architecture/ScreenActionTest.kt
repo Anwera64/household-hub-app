@@ -27,8 +27,6 @@ class ScreenActionTest {
     /** `folder/Composable` for each `*Content` of a screen still on a lambda per action. */
     private val notMovedYet =
         setOf(
-            "launch/LaunchContent",
-            "launch/OfflineContent",
             "pinforgot/PinForgotContent",
             "placeholder/HomePlaceholderContent",
             "resetpin/NewPinContent",

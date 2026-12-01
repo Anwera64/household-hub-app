@@ -3,9 +3,11 @@ package com.homelab.household.app.screens.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.homelab.household.app.platform.SettingsPlatform
 import com.homelab.household.app.screens.localnetwork.LocalNetworkGateHost
 import com.homelab.household.app.testing.FakeExternalApps
 import com.homelab.household.app.testing.FakeLocalNetworkSettings
@@ -16,6 +18,8 @@ import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.localnetwork.LocalNetworkStatus
 import com.homelab.household.presentation.launch.HubFailure
 import com.homelab.household.presentation.launch.HubStatus
+import com.homelab.household.presentation.launch.LaunchAction
+import com.homelab.household.presentation.launch.LaunchUiState
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -247,6 +251,45 @@ class LaunchScreenTest {
         assertEquals(1, settings.settingsOpened)
     }
 
+    @Test
+    fun `GIVEN an offline hub WHEN the member taps Try again THEN the screen sends Try again`() {
+        val actions = mutableListOf<LaunchAction>()
+
+        runScreenTest {
+            launchContent(offline(HubFailure.NoRoute)) { actions += it }
+
+            onLaunch { tapsTryAgain() }
+        }
+
+        assertEquals(listOf<LaunchAction>(LaunchAction.Retry), actions)
+    }
+
+    @Test
+    fun `GIVEN an offline hub WHEN the member taps Open Tailscale THEN the screen sends Open Tailscale`() {
+        val actions = mutableListOf<LaunchAction>()
+
+        runScreenTest {
+            launchContent(offline(HubFailure.NoRoute)) { actions += it }
+
+            onLaunch { tapsOpenTailscale() }
+        }
+
+        assertEquals(listOf<LaunchAction>(LaunchAction.OpenTailscale), actions)
+    }
+
+    @Test
+    fun `GIVEN launch says local network access is off WHEN the member taps Open settings THEN the screen sends Open settings`() {
+        val actions = mutableListOf<LaunchAction>()
+
+        runScreenTest {
+            launchContent(offline(HubFailure.LocalNetworkOff)) { actions += it }
+
+            onLaunch { tapsOpenSettings() }
+        }
+
+        assertEquals(listOf<LaunchAction>(LaunchAction.OpenSettings), actions)
+    }
+
     /** A short phone or a large font: the offline screen scrolls rather than clipping its buttons. */
     @Test
     fun `GIVEN the offline screen in a short window WHEN it is shown THEN it scrolls to the offline hint`() =
@@ -255,13 +298,33 @@ class LaunchScreenTest {
             setContent {
                 StillTheme {
                     Box(Modifier.size(width = 360.dp, height = 320.dp)) {
-                        LaunchContent(state = offline, onRetry = {}, onOpenTailscale = {})
+                        LaunchContent(state = offline, onAction = {})
                     }
                 }
             }
 
             onLaunch { scrollsToTheOfflineHint() }
         }
+
+    /** The previewed offline state for [reason]. */
+    private fun offline(reason: HubFailure): LaunchUiState =
+        LaunchUiStateProvider().values.first { it.status == HubStatus.Unavailable(reason) }
+
+    /** The screen alone, on an Android phone that can no longer ask, every action it sends handed to [onAction]. */
+    private fun ComposeUiTest.launchContent(
+        state: LaunchUiState,
+        onAction: (LaunchAction) -> Unit,
+    ) {
+        setContent {
+            StillTheme {
+                LaunchContent(
+                    state = state,
+                    onAction = onAction,
+                    localNetworkFix = LocalNetworkFix(platform = SettingsPlatform.Android, canAskAgain = false),
+                )
+            }
+        }
+    }
 
     private companion object {
         const val WAIT_MILLIS = 5_000L

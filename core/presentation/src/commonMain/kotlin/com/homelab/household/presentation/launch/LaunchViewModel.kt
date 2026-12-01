@@ -39,8 +39,31 @@ class LaunchViewModel(
         checkHub()
     }
 
+    fun onAction(action: LaunchAction) {
+        when (action) {
+            LaunchAction.Retry -> checkHub()
+            LaunchAction.OpenTailscale -> send(LaunchEvent.OpenTailscale)
+            LaunchAction.OpenSettings -> send(LaunchEvent.OpenSettings)
+            LaunchAction.TurnOn -> send(LaunchEvent.AskForLocalNetwork)
+        }
+    }
+
+    /** Back on launch, from Settings perhaps: with access off, ask again now rather than when the countdown ends. */
+    fun onResumed() {
+        if ((_uiState.value.status as? HubStatus.Unavailable)?.reason == HubFailure.LocalNetworkOff) checkHub()
+    }
+
+    /** The phone's answer to [LaunchEvent.AskForLocalNetwork]: access granted asks the hub again now. */
+    fun localNetworkAnswered(granted: Boolean) {
+        if (granted) checkHub()
+    }
+
+    private fun send(event: LaunchEvent) {
+        viewModelScope.launch { _events.send(event) }
+    }
+
     /** Also the "Try again" of the offline screen, which cancels the countdown to asking by itself. */
-    fun checkHub() {
+    private fun checkHub() {
         autoRetry?.cancel()
         autoRetry = null
         _uiState.update { it.copy(status = HubStatus.Checking, retryInSeconds = null) }
