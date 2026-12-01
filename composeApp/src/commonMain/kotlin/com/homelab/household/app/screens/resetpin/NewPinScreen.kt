@@ -28,9 +28,7 @@ fun NewPinScreen(
 
     NewPinContent(
         state = state,
-        onPinChange = viewModel::onPinChange,
-        onAgainChange = viewModel::onAgainChange,
-        onSetPin = viewModel::setPin,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

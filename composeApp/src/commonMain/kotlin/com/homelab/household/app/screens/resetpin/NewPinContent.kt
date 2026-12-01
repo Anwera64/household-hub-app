@@ -32,6 +32,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
+import com.homelab.household.presentation.resetpin.NewPinAction
 import com.homelab.household.presentation.resetpin.NewPinStatus
 import com.homelab.household.presentation.resetpin.NewPinUiState
 import org.jetbrains.compose.resources.stringResource
@@ -44,9 +45,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun NewPinContent(
     state: NewPinUiState,
-    onPinChange: (String) -> Unit,
-    onAgainChange: (String) -> Unit,
-    onSetPin: () -> Unit,
+    onAction: (NewPinAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == NewPinStatus.Setting)
@@ -65,7 +64,7 @@ fun NewPinContent(
             ) {
                 PrimaryButton(
                     text = stringResource(if (waiting) Res.string.new_pin_setting else Res.string.new_pin_submit),
-                    onClick = onSetPin,
+                    onClick = { onAction(NewPinAction.SetPin) },
                     busy = waiting,
                     busyDescription = stringResource(Res.string.a11y_new_pin_setting),
                     modifier = Modifier.fillMaxWidth(),
@@ -90,7 +89,7 @@ fun NewPinContent(
 
             PinField(
                 value = state.pin,
-                onValueChange = onPinChange,
+                onValueChange = { onAction(NewPinAction.PinChanged(it)) },
                 label = stringResource(Res.string.new_pin_label),
                 contentDescription = stringResource(Res.string.new_pin_label),
                 error = state.pinError?.let { stringResource(Res.string.change_pin_not_six_digits) },
@@ -99,7 +98,7 @@ fun NewPinContent(
 
             PinField(
                 value = state.again,
-                onValueChange = onAgainChange,
+                onValueChange = { onAction(NewPinAction.AgainChanged(it)) },
                 label = stringResource(Res.string.new_pin_again),
                 contentDescription = stringResource(Res.string.new_pin_again),
                 error = if (state.againMismatch) stringResource(Res.string.change_pin_mismatch) else null,
@@ -128,6 +127,6 @@ private fun NewPinContentPreview(
     @PreviewParameter(NewPinUiStateProvider::class) state: NewPinUiState,
 ) {
     HearthTheme {
-        NewPinContent(state = state, onPinChange = {}, onAgainChange = {}, onSetPin = {})
+        NewPinContent(state = state, onAction = {})
     }
 }
