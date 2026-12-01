@@ -21,6 +21,8 @@ data class SecretUnlockUiState(
 sealed interface SecretUnlockEvent {
     /** The PIN opened every secret chat; the screen shows the chat it was locked on. */
     data object Unlocked : SecretUnlockEvent
+
+    data object Back : SecretUnlockEvent
 }
 
 /** The locked chat's PIN pad: sign-in's pad, sending the PIN to unlock secret chats. */
@@ -41,7 +43,12 @@ class SecretUnlockViewModel(
             show = { entered, status -> _uiState.value = SecretUnlockUiState(entered, status) },
         )
 
-    fun onDigit(digit: Char) = pad.onDigit(digit)
-
-    fun onDelete() = pad.onDelete()
+    /** Everything the member does on the pad. */
+    fun onAction(action: SecretUnlockAction) {
+        when (action) {
+            is SecretUnlockAction.Digit -> pad.onDigit(action.digit)
+            SecretUnlockAction.Delete -> pad.onDelete()
+            SecretUnlockAction.Back -> _events.trySend(SecretUnlockEvent.Back)
+        }
+    }
 }

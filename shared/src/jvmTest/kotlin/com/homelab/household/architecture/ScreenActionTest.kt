@@ -38,7 +38,6 @@ class ScreenActionTest {
             "profilepicker/ProfilePickerContent",
             "removemember/RemoveMemberContent",
             "resetpin/NewPinContent",
-            "secretunlock/SecretUnlockContent",
         )
 
     private data class Content(

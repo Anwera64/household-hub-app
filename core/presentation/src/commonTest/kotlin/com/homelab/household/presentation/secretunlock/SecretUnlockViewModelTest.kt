@@ -45,7 +45,8 @@ class SecretUnlockViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun SecretUnlockViewModel.type(digits: String) = digits.forEach(::onDigit)
+    private fun SecretUnlockViewModel.type(digits: String) =
+        digits.forEach { digit -> onAction(SecretUnlockAction.Digit(digit)) }
 
     @Test
     fun `GIVEN the right PIN WHEN the sixth digit is typed THEN secret chats unlock once`() =
@@ -101,5 +102,28 @@ class SecretUnlockViewModelTest {
             advanceUntilIdle()
 
             assertEquals(PinStatus.Unreachable, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN two digits typed WHEN delete is tapped THEN one dot is left`() =
+        runTest(testDispatcher) {
+            val viewModel = SecretUnlockViewModel(unlock)
+            viewModel.type("48")
+
+            viewModel.onAction(SecretUnlockAction.Delete)
+
+            assertEquals(1, viewModel.uiState.value.entered)
+        }
+
+    @Test
+    fun `GIVEN the secret chats PIN pad WHEN back is tapped THEN the screen is told to leave`() =
+        runTest(testDispatcher) {
+            val viewModel = SecretUnlockViewModel(unlock)
+
+            viewModel.events.test {
+                viewModel.onAction(SecretUnlockAction.Back)
+
+                assertEquals(SecretUnlockEvent.Back, awaitItem())
+            }
         }
 }

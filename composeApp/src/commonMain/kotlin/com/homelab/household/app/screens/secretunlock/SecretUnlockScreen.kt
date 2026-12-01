@@ -26,14 +26,13 @@ fun SecretUnlockScreen(
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             SecretUnlockEvent.Unlocked -> onUnlock()
+            SecretUnlockEvent.Back -> onBack()
         }
     }
 
     SecretUnlockContent(
         state = state,
-        onDigit = viewModel::onDigit,
-        onDelete = viewModel::onDelete,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

@@ -22,6 +22,7 @@ import com.homelab.household.app.resources.secret_locked_not_a_safe
 import com.homelab.household.app.screens.pinentry.PinPad
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
+import com.homelab.household.presentation.secretunlock.SecretUnlockAction
 import com.homelab.household.presentation.secretunlock.SecretUnlockUiState
 import org.jetbrains.compose.resources.stringResource
 
@@ -35,14 +36,16 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SecretUnlockContent(
     state: SecretUnlockUiState,
-    onDigit: (Char) -> Unit,
-    onDelete: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (SecretUnlockAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.conversation_back)) },
+        header = {
+            HearthTopBar(onBack = {
+                onAction(SecretUnlockAction.Back)
+            }, backDescription = stringResource(Res.string.conversation_back))
+        },
         gutter = HearthTheme.spacing.none,
     ) { padding ->
         PinPad(
@@ -55,8 +58,8 @@ fun SecretUnlockContent(
                     stringResource(Res.string.secret_chats_unlock_line),
                     stringResource(Res.string.secret_locked_not_a_safe),
                 ),
-            onDigit = onDigit,
-            onDelete = onDelete,
+            onDigit = { digit -> onAction(SecretUnlockAction.Digit(digit)) },
+            onDelete = { onAction(SecretUnlockAction.Delete) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
