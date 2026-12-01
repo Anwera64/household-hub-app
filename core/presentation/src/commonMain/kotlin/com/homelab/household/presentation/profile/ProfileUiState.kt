@@ -15,6 +15,8 @@ data class ProfileUiState(
     val memoryCounts: MemoryCounts? = null,
     /** The "Local network access" row, shown only while this phone blocks the hub at home (#5). */
     val localNetworkOff: Boolean = false,
+    /** The calendar sheet and which half of it shows; null while it is closed. */
+    val calendarSheet: CalendarSheetStep? = null,
 )
 
 data class MemoryCounts(

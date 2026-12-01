@@ -7,6 +7,12 @@ import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.domain.localnetwork.LocalNetworkStatus
+import com.homelab.household.domain.model.CalendarProvider
+import com.homelab.household.domain.model.User
+import com.homelab.household.presentation.profile.CalendarRow
+import com.homelab.household.presentation.profile.CalendarSheetStep
+import com.homelab.household.presentation.profile.MemoryCounts
+import com.homelab.household.presentation.profile.ProfileAction
 import com.homelab.household.presentation.profile.ProfileStatus
 import com.homelab.household.presentation.profile.ProfileUiState
 import kotlin.test.Test
@@ -18,6 +24,23 @@ import kotlin.test.assertNull
 class ProfileScreenTest {
     private val wait = 5_000L
     private val calendarAccount = "emma@icloud.com"
+
+    private val connected = CalendarRow.Connected(
+        provider = CalendarProvider.APPLE,
+        account = calendarAccount,
+        minutesAgo = 4,
+    )
+
+    /** Emma's profile as the hub tells it, with a connected calendar and memories on it. */
+    private val emmasProfile =
+        ProfileUiState(
+            member = User(id = "emma", fullName = "Emma Larsson", isAdmin = false, isActive = true),
+            calendar = connected,
+            status = ProfileStatus.Ready,
+            automaticWrites = 0,
+            memoryCounts = MemoryCounts(yours = 2, household = 1),
+            localNetworkOff = true,
+        )
 
     @Test
     fun `GIVEN a profile that is still loading WHEN it is shown THEN blocks stand where the name goes and the static rows show without any claim about leaving`() {
@@ -381,5 +404,183 @@ class ProfileScreenTest {
             onProfile { tapsConnectACalendar() }
             waitUntil(timeoutMillis = wait) { calendar == 1 }
         }
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN Members is tapped THEN it asks for the members list`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile, onAction = { actions += it })
+
+            onProfile { tapsMembers() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.Members), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN sign out is tapped THEN it asks to sign out`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile, onAction = { actions += it })
+
+            onProfile { tapsSignOut() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.SignOut), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN Memories is tapped THEN it asks for the memory page`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile, onAction = { actions += it })
+
+            onProfile { tapsMemories() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.Memories), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN When agents act is tapped THEN it asks for When agents act`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile, onAction = { actions += it })
+
+            onProfile { tapsWhenAgentsAct() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.WhenAgentsAct), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN the local network row is tapped THEN it asks to let the hub in`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile, onAction = { actions += it })
+
+            onProfile { tapsLocalNetworkAccess() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.LocalNetwork), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN the calendar options are opened THEN it asks for the calendar sheet`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile, onAction = { actions += it })
+
+            onProfile { opensTheCalendarOptions() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.OpenCalendarOptions), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN connect a calendar is tapped THEN it asks for the calendar picker`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile.copy(calendar = CalendarRow.None), onAction = { actions += it })
+
+            onProfile { tapsConnectACalendar() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.ConnectCalendar), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN Sign in again is tapped THEN it asks for the calendar sign-in`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile.copy(calendar = connected.copy(needsSignInAgain = true)), onAction = {
+                actions +=
+                    it
+            })
+
+            onProfile { tapsSignInAgain() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.CalendarSignInAgain), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN Choose calendars is tapped in the calendar sheet THEN it asks for the list of calendars`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile.copy(calendarSheet = CalendarSheetStep.Options), onAction = { actions += it })
+
+            onProfile { tapsChooseCalendars() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.ChooseCalendars), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN Change calendar is tapped in the calendar sheet THEN it asks for the calendar picker`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile.copy(calendarSheet = CalendarSheetStep.Options), onAction = { actions += it })
+
+            onProfile { tapsChangeCalendar() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.ConnectCalendar), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN Disconnect is tapped in the calendar sheet THEN it asks to be asked first`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile.copy(calendarSheet = CalendarSheetStep.Options), onAction = { actions += it })
+
+            onProfile { tapsDisconnectCalendar() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.AskToDisconnectCalendar), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN the disconnect is confirmed THEN it asks to disconnect the calendar`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile.copy(calendarSheet = CalendarSheetStep.ConfirmDisconnect), onAction = {
+                actions +=
+                    it
+            })
+
+            onProfile { tapsConfirmTheDisconnect() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.DisconnectCalendar), actions)
+    }
+
+    @Test
+    fun `GIVEN the profile drawn WHEN Keep it connected is tapped THEN it asks to close the sheet`() {
+        val actions = mutableListOf<ProfileAction>()
+
+        runComposeUiTest {
+            profileContent(emmasProfile.copy(calendarSheet = CalendarSheetStep.ConfirmDisconnect), onAction = {
+                actions +=
+                    it
+            })
+
+            onProfile { tapsKeepItConnected() }
+        }
+
+        assertEquals(listOf<ProfileAction>(ProfileAction.DismissCalendarOptions), actions)
     }
 }
