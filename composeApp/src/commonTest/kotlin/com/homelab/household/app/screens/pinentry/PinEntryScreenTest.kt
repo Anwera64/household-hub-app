@@ -6,6 +6,7 @@ import com.homelab.household.app.testing.FakeSignInHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.pinentry.PinEntryAction
 import com.homelab.household.presentation.pinentry.PinEntryUiState
 import com.homelab.household.presentation.pinentry.PinStatus
 import kotlin.test.Test
@@ -130,10 +131,7 @@ class PinEntryScreenTest {
                 StillTheme {
                     PinEntryContent(
                         state = PinEntryUiState(member = emma, entered = 6, status = PinStatus.Checking),
-                        onDigit = {},
-                        onDelete = {},
-                        onBack = {},
-                        onForget = {},
+                        onAction = {},
                     )
                 }
             }
@@ -150,7 +148,7 @@ class PinEntryScreenTest {
             runComposeUiTest {
                 setContent {
                     StillTheme {
-                        PinEntryContent(state = state, onDigit = {}, onDelete = {}, onBack = {}, onForget = {})
+                        PinEntryContent(state = state, onAction = {})
                     }
                 }
 
@@ -171,6 +169,35 @@ class PinEntryScreenTest {
             waitUntil(timeoutMillis = WAIT_MILLIS) { forgotten == 1 }
         }
     }
+
+    @Test
+    fun `GIVEN the PIN pad WHEN keys and links are tapped THEN each is sent in order`() =
+        runComposeUiTest {
+            val actions = mutableListOf<PinEntryAction>()
+            setContent {
+                StillTheme {
+                    PinEntryContent(state = PinEntryUiState(member = emma), onAction = { actions += it })
+                }
+            }
+
+            onPinPad {
+                typesPin("48")
+                tapsDelete()
+                tapsForgotten()
+                tapsBack()
+            }
+
+            assertEquals(
+                listOf(
+                    PinEntryAction.Digit('4'),
+                    PinEntryAction.Digit('8'),
+                    PinEntryAction.Delete,
+                    PinEntryAction.Forget,
+                    PinEntryAction.Back,
+                ),
+                actions,
+            )
+        }
 
     private companion object {
         const val WAIT_MILLIS = 5_000L

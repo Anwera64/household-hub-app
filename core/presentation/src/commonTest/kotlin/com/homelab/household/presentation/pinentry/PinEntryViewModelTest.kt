@@ -55,7 +55,7 @@ class PinEntryViewModelTest {
 
     private fun viewModel() = PinEntryViewModel(member = emma, loginUseCase = login)
 
-    private fun PinEntryViewModel.type(digits: String) = digits.forEach(::onDigit)
+    private fun PinEntryViewModel.type(digits: String) = digits.forEach { onAction(PinEntryAction.Digit(it)) }
 
     private fun TestScope.state(viewModel: PinEntryViewModel): PinEntryUiState {
         runCurrent()
@@ -76,7 +76,7 @@ class PinEntryViewModelTest {
         val viewModel = viewModel()
 
         viewModel.type("482")
-        viewModel.onDelete()
+        viewModel.onAction(PinEntryAction.Delete)
 
         assertEquals(2, viewModel.uiState.value.entered)
     }
@@ -95,6 +95,32 @@ class PinEntryViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
             verifySuspend(VerifyMode.exactly(1)) { login("emma", "482913") }
+        }
+
+    @Test
+    fun `GIVEN the PIN pad WHEN back is tapped THEN the screen goes back`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(PinEntryAction.Back)
+
+                assertEquals(PinEntryEvent.Back, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `GIVEN the PIN pad WHEN forgotten is tapped THEN the screen moves to the forgotten PIN help`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(PinEntryAction.Forget)
+
+                assertEquals(PinEntryEvent.Forget, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     @Test

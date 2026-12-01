@@ -44,7 +44,6 @@ class ScreenActionTest {
             "members/MembersContent",
             "memories/MemoriesContent",
             "pinapprove/PinApproveContent",
-            "pinentry/PinEntryContent",
             "pinforgot/PinForgotContent",
             "placeholder/HomePlaceholderContent",
             "profile/ProfileContent",

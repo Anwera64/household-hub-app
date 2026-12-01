@@ -63,6 +63,7 @@ import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
 import com.homelab.household.domain.model.Pin
+import com.homelab.household.presentation.pinentry.PinEntryAction
 import com.homelab.household.presentation.pinentry.PinEntryUiState
 import com.homelab.household.presentation.pinentry.PinStatus
 import org.jetbrains.compose.resources.pluralStringResource
@@ -77,15 +78,16 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PinEntryContent(
     state: PinEntryUiState,
-    onDigit: (Char) -> Unit,
-    onDelete: () -> Unit,
-    onBack: () -> Unit,
-    onForget: () -> Unit,
+    onAction: (PinEntryAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.pin_back)) },
+        header = {
+            HearthTopBar(onBack = {
+                onAction(PinEntryAction.Back)
+            }, backDescription = stringResource(Res.string.pin_back))
+        },
         gutter = HearthTheme.spacing.none,
     ) { padding ->
         PinPad(
@@ -100,9 +102,9 @@ fun PinEntryContent(
                 )
             },
             title = stringResource(Res.string.pin_title, state.member.name),
-            onDigit = onDigit,
-            onDelete = onDelete,
-            onForget = onForget,
+            onDigit = { onAction(PinEntryAction.Digit(it)) },
+            onDelete = { onAction(PinEntryAction.Delete) },
+            onForget = { onAction(PinEntryAction.Forget) },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
@@ -421,6 +423,6 @@ private fun PinEntryContentPreview(
     @PreviewParameter(PinEntryUiStateProvider::class) state: PinEntryUiState,
 ) {
     HearthTheme {
-        PinEntryContent(state = state, onDigit = {}, onDelete = {}, onBack = {}, onForget = {})
+        PinEntryContent(state = state, onAction = {})
     }
 }
