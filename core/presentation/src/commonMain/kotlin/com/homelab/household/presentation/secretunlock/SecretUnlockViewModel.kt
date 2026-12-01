@@ -22,6 +22,7 @@ sealed interface SecretUnlockEvent {
     /** The PIN opened every secret chat; the screen shows the chat it was locked on. */
     data object Unlocked : SecretUnlockEvent
 
+    /** The member went back; the screen leaves the pad, nothing unlocked. */
     data object Back : SecretUnlockEvent
 }
 

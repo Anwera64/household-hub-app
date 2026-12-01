@@ -10,5 +10,6 @@ sealed interface SecretUnlockAction {
     /** The pad's delete: takes the last digit off. */
     data object Delete : SecretUnlockAction
 
+    /** The top bar's back: leaves the pad without unlocking. */
     data object Back : SecretUnlockAction
 }
