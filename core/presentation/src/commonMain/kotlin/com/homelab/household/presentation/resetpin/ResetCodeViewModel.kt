@@ -26,18 +26,29 @@ class ResetCodeViewModel : ViewModel() {
     private val _events = Channel<ResetCodeEvent>(Channel.BUFFERED)
     val events: Flow<ResetCodeEvent> = _events.receiveAsFlow()
 
-    fun onCodeChange(typed: String) {
+    fun onAction(action: ResetCodeAction) {
+        when (action) {
+            is ResetCodeAction.CodeChanged -> codeChanged(action.typed)
+            ResetCodeAction.Continue -> continueWithCode()
+            ResetCodeAction.Back -> leave(ResetCodeEvent.Back)
+        }
+    }
+
+    private fun codeChanged(typed: String) {
         val code = typed.uppercase().filter { it in CODE_ALPHABET }.take(CODE_LENGTH)
         _uiState.update { it.copy(code = code, incomplete = false) }
     }
 
-    /** The primary button. It is never disabled, so tapping it early says what is missing. */
-    fun onContinue() {
+    private fun continueWithCode() {
         val code = _uiState.value.code
         if (code.length < CODE_LENGTH) {
             _uiState.update { it.copy(incomplete = true) }
             return
         }
-        viewModelScope.launch { _events.send(ResetCodeEvent.GoToNewPin(code)) }
+        leave(ResetCodeEvent.GoToNewPin(code))
+    }
+
+    private fun leave(event: ResetCodeEvent) {
+        viewModelScope.launch { _events.send(event) }
     }
 }

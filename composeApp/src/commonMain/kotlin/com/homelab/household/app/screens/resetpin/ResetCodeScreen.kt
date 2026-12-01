@@ -21,15 +21,14 @@ fun ResetCodeScreen(
 
     ObserveEvents(viewModel.events) { event ->
         when (event) {
+            ResetCodeEvent.Back -> onBack()
             is ResetCodeEvent.GoToNewPin -> onCode(event.code)
         }
     }
 
     ResetCodeContent(
         state = state,
-        onCodeChange = viewModel::onCodeChange,
-        onContinue = viewModel::onContinue,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

@@ -51,7 +51,6 @@ class ScreenActionTest {
             "profilepicker/ProfilePickerContent",
             "removemember/RemoveMemberContent",
             "resetpin/NewPinContent",
-            "resetpin/ResetCodeContent",
             "secretunlock/SecretUnlockContent",
             "whenagentsact/WhenAgentsActContent",
         )

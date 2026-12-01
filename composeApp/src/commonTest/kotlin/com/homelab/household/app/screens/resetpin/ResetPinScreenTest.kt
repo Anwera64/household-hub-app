@@ -8,6 +8,8 @@ import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.presentation.resetpin.NewPinStatus
 import com.homelab.household.presentation.resetpin.NewPinUiState
+import com.homelab.household.presentation.resetpin.ResetCodeAction
+import com.homelab.household.presentation.resetpin.ResetCodeUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -34,6 +36,36 @@ class ResetPinScreenTest {
 
         assertEquals("P4XN7T", codes.single())
     }
+
+    @Test
+    fun `GIVEN the reset code screen WHEN a lower-case code is typed THEN it asks for the code upper-cased`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ResetCodeAction>()
+            setContent {
+                StillTheme {
+                    ResetCodeContent(state = ResetCodeUiState(), onAction = { actions += it })
+                }
+            }
+
+            onResetPin { typesTheResetCode("p4xn7t") }
+
+            assertEquals(ResetCodeAction.CodeChanged("P4XN7T"), actions.first())
+        }
+
+    @Test
+    fun `GIVEN a whole reset code WHEN continue is tapped THEN it asks to continue`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ResetCodeAction>()
+            setContent {
+                StillTheme {
+                    ResetCodeContent(state = ResetCodeUiState(code = "P4XN7T"), onAction = { actions += it })
+                }
+            }
+
+            onResetPin { tapsContinue() }
+
+            assertEquals(listOf<ResetCodeAction>(ResetCodeAction.Continue), actions)
+        }
 
     @Test
     fun `GIVEN a hub that lets the member in WHEN the new PIN is typed twice and set is tapped THEN the member is signed in and the token is kept`() {
@@ -119,7 +151,7 @@ class ResetPinScreenTest {
             runComposeUiTest {
                 setContent {
                     StillTheme {
-                        ResetCodeContent(state = state, onCodeChange = {}, onContinue = {}, onBack = {})
+                        ResetCodeContent(state = state, onAction = {})
                     }
                 }
 
