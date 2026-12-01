@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.homelab.household.app.util.ObserveEvents
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.pinapprove.PinApproveEvent
 import com.homelab.household.presentation.pinapprove.PinApproveViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -19,11 +21,16 @@ fun PinApproveScreen(
     val viewModel: PinApproveViewModel = koinViewModel(parameters = { parametersOf(member) })
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // The way out, a tap the ViewModel turned into navigation.
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            PinApproveEvent.Back -> onBack()
+        }
+    }
+
     PinApproveContent(
         state = state,
-        onPinChange = viewModel::onPinChange,
-        onApprove = viewModel::approve,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

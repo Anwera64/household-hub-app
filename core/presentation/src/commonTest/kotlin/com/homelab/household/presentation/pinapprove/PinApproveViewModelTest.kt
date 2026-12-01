@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.pinapprove
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.PinLockedException
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.exception.WrongPinException
@@ -44,9 +45,9 @@ class PinApproveViewModelTest {
         runTest(testDispatcher) {
             everySuspend { approvePinReset(any(), any()) } returns ResetCode(code = "P4XN7T", expiresInSeconds = 900)
             val viewModel = viewModel()
-            viewModel.onPinChange("246801")
+            viewModel.onAction(PinApproveAction.PinChanged("246801"))
 
-            viewModel.approve()
+            viewModel.onAction(PinApproveAction.Approve)
             advanceTimeBy(1)
 
             assertEquals(PinApproveStatus.Approved("P4XN7T"), viewModel.uiState.value.status)
@@ -58,9 +59,9 @@ class PinApproveViewModelTest {
         runTest(testDispatcher) {
             everySuspend { approvePinReset(any(), any()) } throws WrongPinException(attemptsLeft = 3)
             val viewModel = viewModel()
-            viewModel.onPinChange("000000")
+            viewModel.onAction(PinApproveAction.PinChanged("000000"))
 
-            viewModel.approve()
+            viewModel.onAction(PinApproveAction.Approve)
             advanceUntilIdle()
 
             assertEquals(PinApproveStatus.WrongPin(3), viewModel.uiState.value.status)
@@ -72,8 +73,8 @@ class PinApproveViewModelTest {
         runTest(testDispatcher) {
             everySuspend { approvePinReset(any(), any()) } throws PinLockedException(retryAfterSeconds = 30)
             val viewModel = viewModel()
-            viewModel.onPinChange("000000")
-            viewModel.approve()
+            viewModel.onAction(PinApproveAction.PinChanged("000000"))
+            viewModel.onAction(PinApproveAction.Approve)
             advanceTimeBy(1)
             assertEquals(PinApproveStatus.Locked(secondsLeft = 30), viewModel.uiState.value.status)
         }
@@ -83,10 +84,10 @@ class PinApproveViewModelTest {
         runTest(testDispatcher) {
             everySuspend { approvePinReset(any(), any()) } throws PinLockedException(retryAfterSeconds = 30)
             val viewModel = viewModel()
-            viewModel.onPinChange("000000")
-            viewModel.approve()
+            viewModel.onAction(PinApproveAction.PinChanged("000000"))
+            viewModel.onAction(PinApproveAction.Approve)
             advanceTimeBy(1)
-            viewModel.onPinChange("246801")
+            viewModel.onAction(PinApproveAction.PinChanged("246801"))
             assertEquals("", viewModel.uiState.value.pin)
         }
 
@@ -95,11 +96,22 @@ class PinApproveViewModelTest {
         runTest(testDispatcher) {
             everySuspend { approvePinReset(any(), any()) } throws ServerOfflineException()
             val viewModel = viewModel()
-            viewModel.onPinChange("246801")
+            viewModel.onAction(PinApproveAction.PinChanged("246801"))
 
-            viewModel.approve()
+            viewModel.onAction(PinApproveAction.Approve)
             advanceUntilIdle()
 
             assertEquals(PinApproveStatus.Unreachable, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN the vouching screen WHEN the member goes back THEN the screen is told to leave`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+            viewModel.events.test {
+                viewModel.onAction(PinApproveAction.Back)
+
+                assertEquals(PinApproveEvent.Back, awaitItem())
+            }
         }
 }

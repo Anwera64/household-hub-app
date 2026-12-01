@@ -27,6 +27,7 @@ import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.pinapprove.PinApproveAction
 import com.homelab.household.presentation.pinapprove.PinApproveUiState
 import org.jetbrains.compose.resources.getString
 
@@ -96,12 +97,15 @@ fun ComposeUiTest.pinApproveScreen(
     }
 }
 
-/** The vouching screen's content drawn for [state]. */
+/** The vouching screen's content drawn for [state], handing what the member does to [onAction]. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.pinApproveContent(state: PinApproveUiState) {
+fun ComposeUiTest.pinApproveContent(
+    state: PinApproveUiState,
+    onAction: (PinApproveAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
-            PinApproveContent(state = state, onPinChange = {}, onApprove = {}, onBack = {})
+            PinApproveContent(state = state, onAction = onAction)
         }
     }
 }

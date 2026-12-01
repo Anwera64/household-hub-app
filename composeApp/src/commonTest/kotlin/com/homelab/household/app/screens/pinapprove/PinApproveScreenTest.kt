@@ -5,9 +5,11 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.pinapprove.PinApproveAction
 import com.homelab.household.presentation.pinapprove.PinApproveStatus
 import com.homelab.household.presentation.pinapprove.PinApproveUiState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Vouching for a housemate, with the real stack under it; only the hub is faked. */
 @OptIn(ExperimentalTestApi::class)
@@ -66,6 +68,28 @@ class PinApproveScreenTest {
                 seesTheButtonChecking()
                 doesNotSeeGenerate()
             }
+        }
+
+    @Test
+    fun `GIVEN the screen asking for your PIN WHEN you type it THEN the PIN is handed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<PinApproveAction>()
+            pinApproveContent(PinApproveUiState(member = emma), onAction = { actions += it })
+
+            onPinApprove { typesYourPin("246801") }
+
+            assertEquals(listOf<PinApproveAction>(PinApproveAction.PinChanged("246801")), actions)
+        }
+
+    @Test
+    fun `GIVEN your PIN typed WHEN generate is tapped THEN approving is asked for`() =
+        runComposeUiTest {
+            val actions = mutableListOf<PinApproveAction>()
+            pinApproveContent(PinApproveUiState(member = emma, pin = "246801"), onAction = { actions += it })
+
+            onPinApprove { tapsGenerate() }
+
+            assertEquals(listOf<PinApproveAction>(PinApproveAction.Approve), actions)
         }
 
     @Test
