@@ -36,6 +36,7 @@ import com.homelab.household.app.testing.FakeSecretChatHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
+import com.homelab.household.presentation.chats.ChatsAction
 import com.homelab.household.presentation.chats.ChatsUiState
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -136,29 +137,17 @@ suspend fun ComposeUiTest.onChats(block: suspend ChatsRobot.() -> Unit) {
     ChatsRobot(this).block()
 }
 
-/** The Chats list drawn for [state], with whatever the person does reported to the callbacks. */
+/** The Chats list drawn for [state], every action it sends handed to [onAction]. */
 @OptIn(ExperimentalTestApi::class)
 fun ComposeUiTest.chatsScreen(
     state: ChatsUiState,
-    onSearch: (String) -> Unit = {},
-    onCancelSearch: () -> Unit = {},
-    onOpen: (String) -> Unit = {},
-    onNewChat: () -> Unit = {},
-    onRetry: () -> Unit = {},
-    onUnlockSecretChats: () -> Unit = {},
-    onLockNow: () -> Unit = {},
+    onAction: (ChatsAction) -> Unit = {},
 ) {
     setContent {
         StillTheme {
             ChatsContent(
                 state = state,
-                onSearch = onSearch,
-                onCancelSearch = onCancelSearch,
-                onOpen = onOpen,
-                onNewChat = onNewChat,
-                onRetry = onRetry,
-                onUnlockSecretChats = onUnlockSecretChats,
-                onLockNow = onLockNow,
+                onAction = onAction,
                 tabs = {},
             )
         }
