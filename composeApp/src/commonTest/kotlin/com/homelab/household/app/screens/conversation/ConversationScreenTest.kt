@@ -121,7 +121,7 @@ class ConversationScreenTest {
                 tapsRetry()
             }
 
-            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Retry("Actually, make it 20:30")), actions)
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.Retry("m-3")), actions)
         }
 
     @Test

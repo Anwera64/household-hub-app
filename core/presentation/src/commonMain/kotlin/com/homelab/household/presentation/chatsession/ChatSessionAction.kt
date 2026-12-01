@@ -14,9 +14,12 @@ sealed interface ChatSessionAction {
         val text: String,
     ) : ChatSessionAction
 
-    /** "Not sent" under a question that never reached the hub: send it again. */
+    /**
+     * "Not sent" under a question that never reached the hub, named by its [messageId]: its words go
+     * again, and the failed copy gives way to the new one.
+     */
     data class Retry(
-        val text: String,
+        val messageId: String,
     ) : ChatSessionAction
 
     /** A fixed step's "Ask again": the question the answer was for goes again. */
