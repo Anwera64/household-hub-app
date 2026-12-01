@@ -10,6 +10,12 @@ internal sealed interface TranscriptRow {
     /** Fades in and out as it comes and goes: what a secret part opening or folding back changes. */
     val fades: Boolean get() = true
 
+    /**
+     * Fades out as it leaves, where [fades] says it fades. Separate because a fade-out can stick:
+     * home/household-hub-app#93 left the locked band drawn over the messages it opened into.
+     */
+    val fadesOut: Boolean get() = fades
+
     /** [fades] for a message of a secret part that has ended, which opens and folds in place. */
     data class Message(
         val message: ChatMessage,
@@ -45,6 +51,9 @@ internal sealed interface TranscriptRow {
         val messages: Int,
     ) : TranscriptRow {
         override val key: Any get() = "secret-part-$at"
+
+        /** Goes at once when its part opens: its fade-out stuck and stayed drawn (#93). */
+        override val fadesOut: Boolean get() = false
     }
 }
 

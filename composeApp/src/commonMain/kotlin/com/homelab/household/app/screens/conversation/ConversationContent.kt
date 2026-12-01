@@ -431,10 +431,15 @@ fun ConversationContent(
         ) {
             items(rows, key = { it.key }) { row ->
                 // A secret part opening or folding back fades in place, and the rows below slide to
-                // make room; every other row only slides, so talk arrives as it always has.
+                // make room; every other row only slides, so talk arrives as it always has. The
+                // locked band goes at once: its fade-out stuck on screen (#93).
                 val fade = reveal.takeIf { row.fades }
                 Box(
-                    modifier = Modifier.animateItem(fadeInSpec = fade, placementSpec = slide, fadeOutSpec = fade),
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = fade,
+                        placementSpec = slide,
+                        fadeOutSpec = reveal.takeIf { row.fadesOut },
+                    ),
                 ) {
                     when (row) {
                         is TranscriptRow.Message -> {
