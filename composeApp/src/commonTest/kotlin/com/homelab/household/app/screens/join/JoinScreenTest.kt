@@ -1,5 +1,6 @@
 package com.homelab.household.app.screens.join
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeJoinHub
@@ -7,6 +8,7 @@ import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.InvitePreview
 import com.homelab.household.presentation.firstrun.AvatarPalette
+import com.homelab.household.presentation.join.JoinAction
 import com.homelab.household.presentation.join.JoinStatus
 import com.homelab.household.presentation.join.JoinUiState
 import kotlin.test.Test
@@ -113,10 +115,7 @@ class JoinScreenTest {
                                 pin = "975310",
                                 status = JoinStatus.Joining,
                             ),
-                        onNameChange = {},
-                        onPinChange = {},
-                        onColourSelect = {},
-                        onJoin = {},
+                        onAction = {},
                     )
                 }
             }
@@ -138,15 +137,67 @@ class JoinScreenTest {
                     StillTheme {
                         JoinContent(
                             state = state,
-                            onNameChange = {},
-                            onPinChange = {},
-                            onColourSelect = {},
-                            onJoin = {},
+                            onAction = {},
                         )
                     }
                 }
 
                 onJoin { seesTheTitle() }
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN the form from the invite WHEN the name is changed THEN the new name is what the screen asks for`() =
+        runComposeUiTest {
+            val actions = mutableListOf<JoinAction>()
+            joinContent(onAction = { actions += it })
+
+            onJoin { changesTheNameTo("Liz") }
+
+            assertEquals(listOf<JoinAction>(JoinAction.NameChanged("Liz")), actions)
+        }
+
+    @Test
+    fun `GIVEN the form from the invite WHEN a PIN is typed THEN the PIN is what the screen asks for`() =
+        runComposeUiTest {
+            val actions = mutableListOf<JoinAction>()
+            joinContent(onAction = { actions += it })
+
+            onJoin { typesThePin("975310") }
+
+            assertEquals(listOf<JoinAction>(JoinAction.PinChanged("975310")), actions)
+        }
+
+    @Test
+    fun `GIVEN the form from the invite WHEN the second colour is picked THEN that colour is what the screen asks for`() =
+        runComposeUiTest {
+            val actions = mutableListOf<JoinAction>()
+            joinContent(onAction = { actions += it })
+
+            onJoin { picksColour(2, of = AvatarPalette.swatches.size) }
+
+            assertEquals(listOf<JoinAction>(JoinAction.SelectColour(AvatarPalette.swatches[1])), actions)
+        }
+
+    @Test
+    fun `GIVEN the form from the invite WHEN join is tapped THEN the screen asks to join`() =
+        runComposeUiTest {
+            val actions = mutableListOf<JoinAction>()
+            joinContent(onAction = { actions += it })
+
+            onJoin { tapsJoin() }
+
+            assertEquals(listOf<JoinAction>(JoinAction.Join), actions)
+        }
+
+    private fun ComposeUiTest.joinContent(onAction: (JoinAction) -> Unit) {
+        setContent {
+            StillTheme {
+                JoinContent(
+                    state = JoinUiState(preview = invite, colour = AvatarPalette.swatches.first()),
+                    onAction = onAction,
+                )
             }
         }
     }

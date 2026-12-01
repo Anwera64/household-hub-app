@@ -53,6 +53,7 @@ import com.homelab.household.app.util.rememberWaitPhase
 import com.homelab.household.presentation.firstrun.AvatarPalette
 import com.homelab.household.presentation.firstrun.NameError
 import com.homelab.household.presentation.firstrun.PinError
+import com.homelab.household.presentation.join.JoinAction
 import com.homelab.household.presentation.join.JoinStatus
 import com.homelab.household.presentation.join.JoinUiState
 import org.jetbrains.compose.resources.stringResource
@@ -66,10 +67,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun JoinContent(
     state: JoinUiState,
-    onNameChange: (String) -> Unit,
-    onPinChange: (String) -> Unit,
-    onColourSelect: (String) -> Unit,
-    onJoin: () -> Unit,
+    onAction: (JoinAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == JoinStatus.Joining)
@@ -91,7 +89,7 @@ fun JoinContent(
             ) {
                 PrimaryButton(
                     text = stringResource(if (waiting) Res.string.join_joining else Res.string.join_submit),
-                    onClick = onJoin,
+                    onClick = { onAction(JoinAction.Join) },
                     busy = waiting,
                     busyDescription = stringResource(Res.string.a11y_join_joining),
                     modifier = Modifier.fillMaxWidth(),
@@ -138,7 +136,7 @@ fun JoinContent(
 
             HearthTextField(
                 value = state.name,
-                onValueChange = onNameChange,
+                onValueChange = { onAction(JoinAction.NameChanged(it)) },
                 label = stringResource(Res.string.join_name_label),
                 contentDescription = stringResource(Res.string.join_name_label),
                 helper = if (state.nameError == null) stringResource(Res.string.join_name_helper, inviter) else null,
@@ -152,7 +150,7 @@ fun JoinContent(
 
             PinField(
                 value = state.pin,
-                onValueChange = onPinChange,
+                onValueChange = { onAction(JoinAction.PinChanged(it)) },
                 label = stringResource(Res.string.join_pin_label),
                 contentDescription = stringResource(Res.string.join_pin_label),
                 helper = if (state.pinError == null) stringResource(Res.string.join_pin_helper) else null,
@@ -165,7 +163,7 @@ fun JoinContent(
                     swatches = AvatarPalette.swatches,
                     selected = state.colour,
                     taken = state.takenColours,
-                    onSelect = onColourSelect,
+                    onSelect = { onAction(JoinAction.SelectColour(it)) },
                     swatchDescription = { index -> stringResource(Res.string.join_colour_swatch, index + 1, count) },
                 )
                 Text(stringResource(Res.string.join_colour_helper), style = type.caption, color = colors.textMuted)
@@ -207,6 +205,6 @@ private fun JoinContentPreview(
     @PreviewParameter(JoinUiStateProvider::class) state: JoinUiState,
 ) {
     HearthTheme {
-        JoinContent(state = state, onNameChange = {}, onPinChange = {}, onColourSelect = {}, onJoin = {})
+        JoinContent(state = state, onAction = {})
     }
 }
