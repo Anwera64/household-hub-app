@@ -33,7 +33,6 @@ class ScreenActionTest {
             "leavehousehold/LeaveHouseholdContent",
             "pinforgot/PinForgotContent",
             "placeholder/HomePlaceholderContent",
-            "removemember/RemoveMemberContent",
             "resetpin/NewPinContent",
         )
 

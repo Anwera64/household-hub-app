@@ -25,14 +25,13 @@ fun RemoveMemberScreen(
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             RemoveMemberEvent.Removed -> onRemove()
+            RemoveMemberEvent.Back -> onBack()
         }
     }
 
     RemoveMemberContent(
         state = state,
-        onNameChange = viewModel::onNameChange,
-        onRemove = viewModel::remove,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

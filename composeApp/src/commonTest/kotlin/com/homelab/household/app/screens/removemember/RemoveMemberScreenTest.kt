@@ -5,9 +5,11 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.removemember.RemoveMemberAction
 import com.homelab.household.presentation.removemember.RemoveMemberStatus
 import com.homelab.household.presentation.removemember.RemoveMemberUiState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Removing a member, with the real stack under it; only the hub is faked. */
 @OptIn(ExperimentalTestApi::class)
@@ -47,6 +49,28 @@ class RemoveMemberScreenTest {
             }
         }
     }
+
+    @Test
+    fun `GIVEN the remove screen WHEN the member's name is typed THEN the typed name is passed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<RemoveMemberAction>()
+            removeMemberContent(RemoveMemberUiState(member = liam), onAction = { actions += it })
+
+            onRemoveMember { typesTheName(member = "Liam", typed = "Liam") }
+
+            assertEquals(listOf<RemoveMemberAction>(RemoveMemberAction.NameChanged("Liam")), actions)
+        }
+
+    @Test
+    fun `GIVEN the member's name typed WHEN remove is tapped THEN removing them is asked for`() =
+        runComposeUiTest {
+            val actions = mutableListOf<RemoveMemberAction>()
+            removeMemberContent(RemoveMemberUiState(member = liam, typedName = "Liam"), onAction = { actions += it })
+
+            onRemoveMember { tapsRemove("Liam") }
+
+            assertEquals(listOf<RemoveMemberAction>(RemoveMemberAction.Remove), actions)
+        }
 
     /**
      * Removing cannot be undone, so the wait is the one moment it is still worth showing plainly.

@@ -27,6 +27,7 @@ import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.removemember.RemoveMemberAction
 import com.homelab.household.presentation.removemember.RemoveMemberUiState
 import org.jetbrains.compose.resources.getString
 
@@ -99,10 +100,13 @@ fun ComposeUiTest.removeMemberScreen(
 
 /** The remove screen's content drawn for [state]. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.removeMemberContent(state: RemoveMemberUiState) {
+fun ComposeUiTest.removeMemberContent(
+    state: RemoveMemberUiState,
+    onAction: (RemoveMemberAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
-            RemoveMemberContent(state = state, onNameChange = {}, onRemove = {}, onBack = {})
+            RemoveMemberContent(state = state, onAction = onAction)
         }
     }
 }

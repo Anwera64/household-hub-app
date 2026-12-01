@@ -45,6 +45,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
+import com.homelab.household.presentation.removemember.RemoveMemberAction
 import com.homelab.household.presentation.removemember.RemoveMemberStatus
 import com.homelab.household.presentation.removemember.RemoveMemberUiState
 import org.jetbrains.compose.resources.stringResource
@@ -58,9 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun RemoveMemberContent(
     state: RemoveMemberUiState,
-    onNameChange: (String) -> Unit,
-    onRemove: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (RemoveMemberAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == RemoveMemberStatus.Removing)
@@ -72,7 +71,12 @@ fun RemoveMemberContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.remove_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(RemoveMemberAction.Back) },
+                backDescription = stringResource(Res.string.remove_back),
+            )
+        },
         bottomBar = {
             Column(
                 modifier = Modifier
@@ -87,14 +91,14 @@ fun RemoveMemberContent(
                         } else {
                             stringResource(Res.string.remove_submit, name)
                         },
-                    onClick = onRemove,
+                    onClick = { onAction(RemoveMemberAction.Remove) },
                     busy = waiting,
                     busyDescription = stringResource(Res.string.a11y_remove_removing, name),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SecondaryButton(
                     text = stringResource(Res.string.remove_keep),
-                    onClick = onBack,
+                    onClick = { onAction(RemoveMemberAction.Back) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SlowLine(wait)
@@ -155,7 +159,7 @@ fun RemoveMemberContent(
 
             HearthTextField(
                 value = state.typedName,
-                onValueChange = onNameChange,
+                onValueChange = { onAction(RemoveMemberAction.NameChanged(it)) },
                 label = stringResource(Res.string.remove_confirm_label, name),
                 contentDescription = stringResource(Res.string.remove_confirm_label, name),
                 error = if (state.nameMismatch) stringResource(Res.string.remove_confirm_mismatch) else null,
@@ -183,6 +187,6 @@ private fun RemoveMemberContentPreview(
     @PreviewParameter(RemoveMemberUiStateProvider::class) state: RemoveMemberUiState,
 ) {
     HearthTheme {
-        RemoveMemberContent(state = state, onNameChange = {}, onRemove = {}, onBack = {})
+        RemoveMemberContent(state = state, onAction = {})
     }
 }
