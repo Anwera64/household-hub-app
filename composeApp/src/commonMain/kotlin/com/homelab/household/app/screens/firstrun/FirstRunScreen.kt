@@ -25,16 +25,13 @@ fun FirstRunScreen(
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             FirstRunEvent.GoToHome -> onCreate()
+            FirstRunEvent.SignIn -> onSignIn()
         }
     }
 
     FirstRunContent(
         state = state,
-        onNameChange = viewModel::onNameChange,
-        onPinChange = viewModel::onPinChange,
-        onColourSelect = viewModel::onColourSelect,
-        onCreate = viewModel::create,
-        onSignIn = onSignIn,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

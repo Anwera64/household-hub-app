@@ -69,6 +69,7 @@ import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.hexColor
 import com.homelab.household.domain.model.MemberName
 import com.homelab.household.presentation.firstrun.AvatarPalette
+import com.homelab.household.presentation.firstrun.FirstRunAction
 import com.homelab.household.presentation.firstrun.FirstRunFailure
 import com.homelab.household.presentation.firstrun.FirstRunUiState
 import com.homelab.household.presentation.firstrun.NameError
@@ -84,11 +85,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun FirstRunContent(
     state: FirstRunUiState,
-    onNameChange: (String) -> Unit,
-    onPinChange: (String) -> Unit,
-    onColourSelect: (String) -> Unit,
-    onCreate: () -> Unit,
-    onSignIn: () -> Unit,
+    onAction: (FirstRunAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -97,7 +94,7 @@ fun FirstRunContent(
     HearthScaffold(
         modifier = modifier,
         gutter = HearthTheme.spacing.xxl,
-        bottomBar = { CreateFooter(state = state, onCreate = onCreate, onSignIn = onSignIn) },
+        bottomBar = { CreateFooter(state = state, onAction = onAction) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -117,7 +114,7 @@ fun FirstRunContent(
 
             HearthTextField(
                 value = state.name,
-                onValueChange = onNameChange,
+                onValueChange = { onAction(FirstRunAction.NameChanged(it)) },
                 label = stringResource(Res.string.first_run_name_label),
                 helper = if (state.nameError == null) stringResource(Res.string.first_run_name_helper) else null,
                 error = state.nameError?.let { nameErrorText(it) },
@@ -130,13 +127,13 @@ fun FirstRunContent(
 
             PinField(
                 value = state.pin,
-                onValueChange = onPinChange,
+                onValueChange = { onAction(FirstRunAction.PinChanged(it)) },
                 label = stringResource(Res.string.first_run_pin_label),
                 helper = if (state.pinError == null) stringResource(Res.string.first_run_pin_helper) else null,
                 error = state.pinError?.let { pinErrorText(it) },
             )
 
-            ColourPicker(selected = state.colour, onSelect = onColourSelect)
+            ColourPicker(selected = state.colour, onAction = onAction)
         }
     }
 }
@@ -144,7 +141,7 @@ fun FirstRunContent(
 @Composable
 private fun ColourPicker(
     selected: String,
-    onSelect: (String) -> Unit,
+    onAction: (FirstRunAction) -> Unit,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
@@ -155,7 +152,7 @@ private fun ColourPicker(
         ColourSwatches(
             swatches = AvatarPalette.swatches,
             selected = selected,
-            onSelect = onSelect,
+            onSelect = { onAction(FirstRunAction.SelectColour(it)) },
             swatchDescription = { index -> stringResource(Res.string.first_run_colour_swatch, index + 1, count) },
         )
         Text(stringResource(Res.string.first_run_colour_helper), style = type.caption, color = colors.textMuted)
@@ -165,8 +162,7 @@ private fun ColourPicker(
 @Composable
 private fun CreateFooter(
     state: FirstRunUiState,
-    onCreate: () -> Unit,
-    onSignIn: () -> Unit,
+    onAction: (FirstRunAction) -> Unit,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
@@ -184,7 +180,7 @@ private fun CreateFooter(
     ) {
         PrimaryButton(
             text = stringResource(Res.string.first_run_create),
-            onClick = onCreate,
+            onClick = { onAction(FirstRunAction.Create) },
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -211,7 +207,7 @@ private fun CreateFooter(
             if (failure == FirstRunFailure.AlreadySetUp) {
                 SecondaryButton(
                     text = stringResource(Res.string.first_run_sign_in_instead),
-                    onClick = onSignIn,
+                    onClick = { onAction(FirstRunAction.SignInInstead) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -252,11 +248,7 @@ private fun FirstRunContentPreview(
     HearthTheme {
         FirstRunContent(
             state = state,
-            onNameChange = {},
-            onPinChange = {},
-            onColourSelect = {},
-            onCreate = {},
-            onSignIn = {},
+            onAction = {},
         )
     }
 }

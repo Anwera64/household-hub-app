@@ -29,7 +29,6 @@ class ScreenActionTest {
         setOf(
             "calendarchoose/CalendarChooseContent",
             "calendarconnect/GoogleCalendarSignInContent",
-            "firstrun/FirstRunContent",
             "invitecode/InviteCodeContent",
             "join/JoinContent",
             "launch/LaunchContent",

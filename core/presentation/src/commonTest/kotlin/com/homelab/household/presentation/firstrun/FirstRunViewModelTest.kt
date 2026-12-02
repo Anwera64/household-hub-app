@@ -49,8 +49,8 @@ class FirstRunViewModelTest {
 
     private fun filledIn() =
         FirstRunViewModel(onboard).apply {
-            onNameChange("Emma")
-            onPinChange("482913")
+            onAction(FirstRunAction.NameChanged("Emma"))
+            onAction(FirstRunAction.PinChanged("482913"))
         }
 
     @Test
@@ -66,7 +66,7 @@ class FirstRunViewModelTest {
     fun `GIVEN a first run screen WHEN typing a pin with a letter and too many digits THEN only the first six digits are kept`() {
         val viewModel = FirstRunViewModel(onboard)
 
-        viewModel.onPinChange("12a3456789")
+        viewModel.onAction(FirstRunAction.PinChanged("12a3456789"))
 
         assertEquals("123456", viewModel.uiState.value.pin)
     }
@@ -76,7 +76,7 @@ class FirstRunViewModelTest {
         runTest(testDispatcher) {
             val viewModel = FirstRunViewModel(onboard)
 
-            viewModel.create()
+            viewModel.onAction(FirstRunAction.Create)
             advanceUntilIdle()
 
             assertEquals(NameError.Missing, viewModel.uiState.value.nameError)
@@ -87,26 +87,28 @@ class FirstRunViewModelTest {
     @Test
     fun `GIVEN a name over 128 characters WHEN creating THEN the name field says it is too long`() =
         runTest(testDispatcher) {
-            val viewModel = filledIn().apply { onNameChange("x".repeat(129)) }
+            val viewModel = filledIn().apply { onAction(FirstRunAction.NameChanged("x".repeat(129))) }
 
-            viewModel.create()
+            viewModel.onAction(FirstRunAction.Create)
 
             assertEquals(NameError.TooLong, viewModel.uiState.value.nameError)
         }
 
     @Test
     fun `GIVEN a name error WHEN typing in the name field THEN the name error clears`() {
-        val viewModel = FirstRunViewModel(onboard)
-        viewModel.create()
-        viewModel.onNameChange("E")
+        val viewModel = FirstRunViewModel(onboard).apply { onAction(FirstRunAction.Create) }
+
+        viewModel.onAction(FirstRunAction.NameChanged("E"))
+
         assertNull(viewModel.uiState.value.nameError)
     }
 
     @Test
     fun `GIVEN a pin error WHEN typing in the pin field THEN the pin error clears`() {
-        val viewModel = FirstRunViewModel(onboard)
-        viewModel.create()
-        viewModel.onPinChange("4")
+        val viewModel = FirstRunViewModel(onboard).apply { onAction(FirstRunAction.Create) }
+
+        viewModel.onAction(FirstRunAction.PinChanged("4"))
+
         assertNull(viewModel.uiState.value.pinError)
     }
 
@@ -114,10 +116,10 @@ class FirstRunViewModelTest {
     fun `GIVEN a filled-in form and a chosen colour WHEN creating THEN the hub gets the name and pin and colour and the screen goes home`() =
         runTest(testDispatcher) {
             everySuspend { onboard("Emma", "482913", "#C05638") } returns emma
-            val viewModel = filledIn().apply { onColourSelect("#C05638") }
+            val viewModel = filledIn().apply { onAction(FirstRunAction.SelectColour("#C05638")) }
 
             viewModel.events.test {
-                viewModel.create()
+                viewModel.onAction(FirstRunAction.Create)
                 advanceUntilIdle()
 
                 assertEquals(FirstRunEvent.GoToHome, awaitItem())
@@ -131,7 +133,7 @@ class FirstRunViewModelTest {
             everySuspend { onboard(any(), any(), any()) } throws ServerOfflineException()
             val viewModel = filledIn()
 
-            viewModel.create()
+            viewModel.onAction(FirstRunAction.Create)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -147,7 +149,7 @@ class FirstRunViewModelTest {
             everySuspend { onboard(any(), any(), any()) } throws HubAlreadySetUpException()
             val viewModel = filledIn()
 
-            viewModel.create()
+            viewModel.onAction(FirstRunAction.Create)
             advanceUntilIdle()
 
             assertEquals(FirstRunFailure.AlreadySetUp, viewModel.uiState.value.failure)
@@ -159,9 +161,31 @@ class FirstRunViewModelTest {
             everySuspend { onboard(any(), any(), any()) } throws IllegalStateException("odd")
             val viewModel = filledIn()
 
-            viewModel.create()
+            viewModel.onAction(FirstRunAction.Create)
             advanceUntilIdle()
 
             assertEquals(FirstRunFailure.Unknown, viewModel.uiState.value.failure)
+        }
+
+    @Test
+    fun `GIVEN a new first run screen WHEN a colour is picked THEN it is the chosen colour`() {
+        val viewModel = FirstRunViewModel(onboard)
+
+        viewModel.onAction(FirstRunAction.SelectColour(AvatarPalette.swatches[2]))
+
+        assertEquals(AvatarPalette.swatches[2], viewModel.uiState.value.colour)
+    }
+
+    @Test
+    fun `GIVEN a hub someone else already set up WHEN sign in instead is tapped THEN the screen goes to sign in`() =
+        runTest(testDispatcher) {
+            val viewModel = FirstRunViewModel(onboard)
+
+            viewModel.events.test {
+                viewModel.onAction(FirstRunAction.SignInInstead)
+
+                assertEquals(FirstRunEvent.SignIn, awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 }

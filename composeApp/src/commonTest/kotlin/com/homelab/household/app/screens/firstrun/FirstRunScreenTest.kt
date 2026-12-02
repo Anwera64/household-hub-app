@@ -1,10 +1,18 @@
 package com.homelab.household.app.screens.firstrun
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.presentation.firstrun.AvatarPalette
+import com.homelab.household.presentation.firstrun.FirstRunAction
+import com.homelab.household.presentation.firstrun.FirstRunFailure
+import com.homelab.household.presentation.firstrun.FirstRunUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -123,6 +131,64 @@ class FirstRunScreenTest {
         }
     }
 
+    @Test
+    fun `GIVEN an empty first run form WHEN a name is typed THEN the name is passed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<FirstRunAction>()
+            firstRunContent(FirstRunUiState(), onAction = { actions += it })
+
+            onFirstRun { typesName("Emma") }
+
+            assertEquals(listOf<FirstRunAction>(FirstRunAction.NameChanged("Emma")), actions)
+        }
+
+    @Test
+    fun `GIVEN an empty first run form WHEN a PIN is typed THEN the PIN is passed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<FirstRunAction>()
+            firstRunContent(FirstRunUiState(), onAction = { actions += it })
+
+            onFirstRun { typesPin("482913") }
+
+            assertEquals(listOf<FirstRunAction>(FirstRunAction.PinChanged("482913")), actions)
+        }
+
+    @Test
+    fun `GIVEN an empty first run form WHEN the second colour is picked THEN that colour is passed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<FirstRunAction>()
+            firstRunContent(FirstRunUiState(), onAction = { actions += it })
+
+            onFirstRun { picksColour(2) }
+
+            assertEquals(listOf<FirstRunAction>(FirstRunAction.SelectColour(AvatarPalette.swatches[1])), actions)
+        }
+
+    @Test
+    fun `GIVEN a filled-in first run form WHEN create is tapped THEN create is passed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<FirstRunAction>()
+            firstRunContent(FirstRunUiState(name = "Emma", pin = "482913"), onAction = { actions += it })
+
+            onFirstRun { tapsCreate() }
+
+            assertEquals(listOf<FirstRunAction>(FirstRunAction.Create), actions)
+        }
+
+    @Test
+    fun `GIVEN a hub already set up WHEN sign in instead is tapped THEN sign in instead is passed on`() =
+        runComposeUiTest {
+            val actions = mutableListOf<FirstRunAction>()
+            firstRunContent(
+                FirstRunUiState(name = "Emma", pin = "482913", failure = FirstRunFailure.AlreadySetUp),
+                onAction = { actions += it },
+            )
+
+            onFirstRun { tapsSignInInstead() }
+
+            assertEquals(listOf<FirstRunAction>(FirstRunAction.SignInInstead), actions)
+        }
+
     /** Every previewed state draws: the form's own copy is on screen whatever state it's in. */
     @Test
     fun `GIVEN every previewed state WHEN it is drawn THEN the title is there`() {
@@ -135,11 +201,7 @@ class FirstRunScreenTest {
                     StillTheme {
                         FirstRunContent(
                             state = state,
-                            onNameChange = {},
-                            onPinChange = {},
-                            onColourSelect = {},
-                            onCreate = {},
-                            onSignIn = {},
+                            onAction = {},
                         )
                     }
                 }
@@ -147,6 +209,37 @@ class FirstRunScreenTest {
                 onFirstRun { seesTheTitle() }
             }
         }
+    }
+
+    /**
+     * The form alone, without its ViewModel, handing each action to [onAction]. What is typed goes
+     * back into the fields, the way the ViewModel does, so a field never holds text its state lacks.
+     */
+    private fun ComposeUiTest.firstRunContent(
+        initial: FirstRunUiState,
+        onAction: (FirstRunAction) -> Unit,
+    ) {
+        setContent {
+            var state by remember { mutableStateOf(initial) }
+            StillTheme {
+                FirstRunContent(
+                    state = state,
+                    onAction = { action ->
+                        onAction(action)
+                        state = typedInto(state, action)
+                    },
+                )
+            }
+        }
+    }
+
+    private fun typedInto(
+        state: FirstRunUiState,
+        action: FirstRunAction,
+    ) = when (action) {
+        is FirstRunAction.NameChanged -> state.copy(name = action.name)
+        is FirstRunAction.PinChanged -> state.copy(pin = action.pin)
+        else -> state
     }
 
     private companion object {
