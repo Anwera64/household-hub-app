@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.members
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.User
 import com.homelab.household.domain.usecase.GetCurrentUserUseCase
@@ -84,7 +85,7 @@ class MembersViewModelTest {
             advanceUntilIdle()
             everySuspend { getCurrentUser() } returns emma
             everySuspend { listHouseholdMembers() } returns listOf(emma, liam)
-            viewModel.load()
+            viewModel.onAction(MembersAction.Retry)
             advanceUntilIdle()
 
             assertEquals(MembersStatus.Ready, viewModel.uiState.value.status)
@@ -99,5 +100,65 @@ class MembersViewModelTest {
             advanceUntilIdle()
 
             assertEquals(MembersStatus.Failed, viewModel.uiState.value.status)
+        }
+
+    private val liamRow = MemberRow(id = "liam", name = "Liam", avatarColor = "#C05638", isYou = false, isAdmin = false)
+
+    private fun loadedViewModel(): MembersViewModel {
+        everySuspend { getCurrentUser() } returns emma
+        everySuspend { listHouseholdMembers() } returns listOf(emma, liam)
+        return viewModel()
+    }
+
+    @Test
+    fun `GIVEN the members list WHEN back is tapped THEN the screen is told to go back`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedViewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(MembersAction.Back)
+
+                assertEquals(MembersEvent.Back, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the admin on the members list WHEN invite is tapped THEN the screen is told to open the invite`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedViewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(MembersAction.Invite)
+
+                assertEquals(MembersEvent.Invite, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN Liam on the members list WHEN reset PIN is tapped on his card THEN the screen is told to reset his PIN`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedViewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(MembersAction.ResetPin(liamRow))
+
+                assertEquals(MembersEvent.ResetPin(liamRow), awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the admin with Liam on the members list WHEN remove is tapped on his card THEN the screen is told to remove him`() =
+        runTest(testDispatcher) {
+            val viewModel = loadedViewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(MembersAction.Remove(liamRow))
+
+                assertEquals(MembersEvent.Remove(liamRow), awaitItem())
+            }
         }
 }

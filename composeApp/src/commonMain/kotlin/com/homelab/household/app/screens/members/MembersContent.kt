@@ -44,6 +44,7 @@ import com.homelab.household.app.resources.members_you
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.presentation.members.MemberRow
+import com.homelab.household.presentation.members.MembersAction
 import com.homelab.household.presentation.members.MembersStatus
 import com.homelab.household.presentation.members.MembersUiState
 import org.jetbrains.compose.resources.stringResource
@@ -57,11 +58,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun MembersContent(
     state: MembersUiState,
-    onInvite: () -> Unit,
-    onResetPin: (MemberRow) -> Unit,
-    onRemove: (MemberRow) -> Unit,
-    onRetry: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (MembersAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -77,7 +74,10 @@ fun MembersContent(
         modifier = modifier,
         header = {
             Column {
-                HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.members_back))
+                HearthTopBar(
+                    onBack = { onAction(MembersAction.Back) },
+                    backDescription = stringResource(Res.string.members_back),
+                )
                 if (loading && !arriving) {
                     HearthProgressBar(width = HearthProgressBarWidth.FullBleed)
                 }
@@ -94,7 +94,7 @@ fun MembersContent(
                 ) {
                     PrimaryButton(
                         text = stringResource(Res.string.members_invite),
-                        onClick = onInvite,
+                        onClick = { onAction(MembersAction.Invite) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -125,12 +125,11 @@ fun MembersContent(
                 MemberCard(
                     row = row,
                     youAreAdmin = state.youAreAdmin,
-                    onResetPin = { onResetPin(row) },
-                    onRemove = { onRemove(row) },
+                    onAction = onAction,
                 )
             }
 
-            failureItem(state.status, onRetry)
+            failureItem(state.status, onAction)
         }
     }
 }
@@ -178,8 +177,7 @@ private fun MemberCardSkeleton(position: Int) {
 private fun MemberCard(
     row: MemberRow,
     youAreAdmin: Boolean,
-    onResetPin: () -> Unit,
-    onRemove: () -> Unit,
+    onAction: (MembersAction) -> Unit,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
@@ -221,13 +219,13 @@ private fun MemberCard(
             Row(horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md)) {
                 SecondaryButton(
                     text = stringResource(Res.string.members_reset_pin),
-                    onClick = onResetPin,
+                    onClick = { onAction(MembersAction.ResetPin(row)) },
                     modifier = Modifier.weight(1f),
                 )
                 if (youAreAdmin) {
                     DestructiveButton(
                         text = stringResource(Res.string.members_remove),
-                        onClick = onRemove,
+                        onClick = { onAction(MembersAction.Remove(row)) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -245,7 +243,7 @@ private const val ROLE_WIDTH = 0.25f
 
 private fun androidx.compose.foundation.lazy.LazyListScope.failureItem(
     status: MembersStatus,
-    onRetry: () -> Unit,
+    onAction: (MembersAction) -> Unit,
 ) {
     when (status) {
         MembersStatus.Loading, MembersStatus.Ready -> {
@@ -268,7 +266,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.failureItem(
                             stringResource(Res.string.members_failed)
                         }
                     Text(text, style = HearthTheme.typography.body, color = HearthTheme.colors.error)
-                    SecondaryButton(text = stringResource(Res.string.members_retry), onClick = onRetry)
+                    SecondaryButton(
+                        text = stringResource(Res.string.members_retry),
+                        onClick = { onAction(MembersAction.Retry) },
+                    )
                 }
             }
         }
@@ -281,6 +282,6 @@ private fun MembersContentPreview(
     @PreviewParameter(MembersUiStateProvider::class) state: MembersUiState,
 ) {
     HearthTheme {
-        MembersContent(state = state, onInvite = {}, onResetPin = {}, onRemove = {}, onRetry = {}, onBack = {})
+        MembersContent(state = state, onAction = {})
     }
 }

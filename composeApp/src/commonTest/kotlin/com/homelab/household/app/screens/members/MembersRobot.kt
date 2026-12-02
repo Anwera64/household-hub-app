@@ -21,6 +21,7 @@ import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.members.MembersAction
 import com.homelab.household.presentation.members.MembersUiState
 import org.jetbrains.compose.resources.getString
 
@@ -99,17 +100,13 @@ fun ComposeUiTest.membersScreen(
 
 /** The members list's content drawn for [state]. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.membersContent(state: MembersUiState) {
+fun ComposeUiTest.membersContent(
+    state: MembersUiState,
+    onAction: (MembersAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
-            MembersContent(
-                state = state,
-                onInvite = {},
-                onResetPin = {},
-                onRemove = {},
-                onRetry = {},
-                onBack = {},
-            )
+            MembersContent(state = state, onAction = onAction)
         }
     }
 }
