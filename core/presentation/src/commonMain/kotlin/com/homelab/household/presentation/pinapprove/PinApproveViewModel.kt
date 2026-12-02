@@ -10,10 +10,13 @@ import com.homelab.household.domain.model.Pin
 import com.homelab.household.domain.usecase.ApprovePinResetUseCase
 import com.homelab.household.domain.util.runCatchingSafe
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,15 +27,29 @@ class PinApproveViewModel(
     private val _uiState = MutableStateFlow(PinApproveUiState(member = member))
     val uiState: StateFlow<PinApproveUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<PinApproveEvent>(Channel.BUFFERED)
+
+    /** The ways out of the screen, once each. */
+    val events: Flow<PinApproveEvent> = _events.receiveAsFlow()
+
     private var countdown: Job? = null
 
-    fun onPinChange(pin: String) {
+    /** Everything the member does on the screen. */
+    fun onAction(action: PinApproveAction) {
+        when (action) {
+            is PinApproveAction.PinChanged -> onPinChange(action.pin)
+            PinApproveAction.Approve -> approve()
+            PinApproveAction.Back -> _events.trySend(PinApproveEvent.Back)
+        }
+    }
+
+    private fun onPinChange(pin: String) {
         if (_uiState.value.status is PinApproveStatus.Locked) return
         _uiState.update { it.copy(pin = pin.filter { c -> c in '0'..'9' }.take(Pin.LENGTH)) }
     }
 
     /** The primary button. It is never disabled, so tapping it early says what is missing. */
-    fun approve() {
+    private fun approve() {
         val state = _uiState.value
         when (state.status) {
             is PinApproveStatus.Checking, is PinApproveStatus.Locked, is PinApproveStatus.Approved -> return

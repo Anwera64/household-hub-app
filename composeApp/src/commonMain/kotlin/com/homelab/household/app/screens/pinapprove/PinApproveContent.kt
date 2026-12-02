@@ -49,6 +49,7 @@ import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.asCountdown
 import com.homelab.household.app.util.rememberWaitPhase
+import com.homelab.household.presentation.pinapprove.PinApproveAction
 import com.homelab.household.presentation.pinapprove.PinApproveStatus
 import com.homelab.household.presentation.pinapprove.PinApproveUiState
 import org.jetbrains.compose.resources.stringResource
@@ -62,9 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PinApproveContent(
     state: PinApproveUiState,
-    onPinChange: (String) -> Unit,
-    onApprove: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (PinApproveAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == PinApproveStatus.Checking)
@@ -76,7 +75,12 @@ fun PinApproveContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.approve_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(PinApproveAction.Back) },
+                backDescription = stringResource(Res.string.approve_back),
+            )
+        },
         bottomBar = {
             if (approved == null) {
                 Column(
@@ -90,14 +94,14 @@ fun PinApproveContent(
                             stringResource(
                                 if (waiting) Res.string.approve_checking else Res.string.approve_generate,
                             ),
-                        onClick = onApprove,
+                        onClick = { onAction(PinApproveAction.Approve) },
                         busy = waiting,
                         busyDescription = stringResource(Res.string.a11y_approve_checking),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     SecondaryButton(
                         text = stringResource(Res.string.approve_cancel),
-                        onClick = onBack,
+                        onClick = { onAction(PinApproveAction.Back) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     SlowLine(wait)
@@ -146,7 +150,7 @@ fun PinApproveContent(
 
                 PinField(
                     value = state.pin,
-                    onValueChange = onPinChange,
+                    onValueChange = { onAction(PinApproveAction.PinChanged(it)) },
                     label = stringResource(Res.string.approve_pin_label),
                     contentDescription = stringResource(Res.string.approve_pin_label),
                     error = refusal(state.status),
@@ -204,6 +208,6 @@ private fun PinApproveContentPreview(
     @PreviewParameter(PinApproveUiStateProvider::class) state: PinApproveUiState,
 ) {
     HearthTheme {
-        PinApproveContent(state = state, onPinChange = {}, onApprove = {}, onBack = {})
+        PinApproveContent(state = state, onAction = {})
     }
 }
