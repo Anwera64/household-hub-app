@@ -26,15 +26,14 @@ fun PinEntryScreen(
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             PinEntryEvent.SignedIn -> onSignedIn()
+            PinEntryEvent.Back -> onBack()
+            PinEntryEvent.Forget -> onForget()
         }
     }
 
     PinEntryContent(
         state = state,
-        onDigit = viewModel::onDigit,
-        onDelete = viewModel::onDelete,
-        onBack = onBack,
-        onForget = onForget,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

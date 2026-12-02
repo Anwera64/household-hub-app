@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 class PinEntryViewModel(
     member: Member,
@@ -30,8 +31,17 @@ class PinEntryViewModel(
             show = { entered, status -> _uiState.update { it.copy(entered = entered, status = status) } },
         )
 
-    /** The sixth digit sends the PIN; there is no submit button. */
-    fun onDigit(digit: Char) = pad.onDigit(digit)
+    /** Everything the member does on the screen. */
+    fun onAction(action: PinEntryAction) {
+        when (action) {
+            is PinEntryAction.Digit -> pad.onDigit(action.digit)
+            PinEntryAction.Delete -> pad.onDelete()
+            PinEntryAction.Back -> send(PinEntryEvent.Back)
+            PinEntryAction.Forget -> send(PinEntryEvent.Forget)
+        }
+    }
 
-    fun onDelete() = pad.onDelete()
+    private fun send(event: PinEntryEvent) {
+        viewModelScope.launch { _events.send(event) }
+    }
 }
