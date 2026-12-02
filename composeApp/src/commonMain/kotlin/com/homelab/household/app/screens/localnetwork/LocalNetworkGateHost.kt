@@ -24,12 +24,16 @@ import com.homelab.household.app.platform.LocalLocalNetworkSettings
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.local_network_back_on_wifi
 import com.homelab.household.app.resources.local_network_turn_on_later
+import com.homelab.household.app.util.ObserveEvents
 import com.homelab.household.domain.localnetwork.LocalNetworkEvent
 import com.homelab.household.domain.localnetwork.LocalNetworkGate
 import com.homelab.household.domain.localnetwork.LocalNetworkScreen
+import com.homelab.household.presentation.localnetwork.LocalNetworkPhoneEvent
+import com.homelab.household.presentation.localnetwork.LocalNetworkViewModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The app's root around local network access (#5), and its one snackbar host.
@@ -47,6 +51,7 @@ fun LocalNetworkGateHost(
     content: @Composable () -> Unit,
 ) {
     val gate = koinInject<LocalNetworkGate>()
+    val viewModel = koinViewModel<LocalNetworkViewModel>()
     val settings = LocalLocalNetworkSettings.current
     val screen by gate.screen.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
@@ -54,6 +59,19 @@ fun LocalNetworkGateHost(
 
     LaunchedEffect(gate) { gate.onStart() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { gate.onResumed() }
+    // What only the phone can do. Its question shows over the explanation; on iOS it comes later, by
+    // itself, at the first local connection, and ask() answers at once.
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            is LocalNetworkPhoneEvent.Ask -> {
+                scope.launch { viewModel.phoneAnswered(event.afterExplanation, settings.ask()) }
+            }
+
+            LocalNetworkPhoneEvent.OpenSettings -> {
+                settings.openSettings()
+            }
+        }
+    }
     LaunchedEffect(gate) {
         gate.events.collect { event ->
             val visuals =
@@ -88,19 +106,7 @@ fun LocalNetworkGateHost(
             LocalNetworkScreen.FirstTime -> {
                 LocalNetworkContent(
                     cover = LocalNetworkCover(LocalNetworkCover.Step.FirstTime, settings.platform),
-                    onContinue = {
-                        // The phone's own question shows over the explanation; on iOS it comes later,
-                        // by itself, at the first local connection.
-                        scope.launch {
-                            val granted = settings.ask()
-                            gate.onContinue()
-                            gate.onSystemPromptAnswered(granted)
-                        }
-                    },
-                    onOpenSettings = {},
-                    onTurnOn = {},
-                    onNotNow = {},
-                    onDontAskAgain = {},
+                    onAction = viewModel::onAction,
                 )
             }
 
@@ -121,15 +127,7 @@ fun LocalNetworkGateHost(
                         val canAskAgain = remember(step) { settings.canAskAgain() }
                         LocalNetworkContent(
                             cover = LocalNetworkCover(step, settings.platform, canAskAgain),
-                            onContinue = {},
-                            onOpenSettings = {
-                                // Only the return from here shows Checking, then Still off.
-                                gate.onOpenSettings()
-                                settings.openSettings()
-                            },
-                            onTurnOn = { scope.launch { gate.onSystemPromptAnswered(settings.ask()) } },
-                            onNotNow = gate::onNotNow,
-                            onDontAskAgain = gate::onDontAskAgain,
+                            onAction = viewModel::onAction,
                         )
                     }
                 }

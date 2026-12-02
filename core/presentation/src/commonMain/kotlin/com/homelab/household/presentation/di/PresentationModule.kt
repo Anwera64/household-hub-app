@@ -15,6 +15,7 @@ import com.homelab.household.presentation.invitecreate.InviteCreateViewModel
 import com.homelab.household.presentation.join.JoinViewModel
 import com.homelab.household.presentation.launch.LaunchViewModel
 import com.homelab.household.presentation.leavehousehold.LeaveHouseholdViewModel
+import com.homelab.household.presentation.localnetwork.LocalNetworkViewModel
 import com.homelab.household.presentation.members.MembersViewModel
 import com.homelab.household.presentation.memories.ChangesToCheckViewModel
 import com.homelab.household.presentation.memories.LookedOverViewModel
@@ -67,6 +68,7 @@ val presentationModule =
         factory { SecretUnlockViewModel(get()) }
         factory { DashboardViewModel(get(), get(), get(), get()) }
         factory { LaunchViewModel(get(), get(), get()) }
+        factory { LocalNetworkViewModel(get()) }
         factory { MemoriesViewModel(get(), get(), get(), get(), get(), get()) }
         factory { ChangesToCheckViewModel(get(), get(), get(), get(), get(), get()) }
         factory { LookedOverViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
