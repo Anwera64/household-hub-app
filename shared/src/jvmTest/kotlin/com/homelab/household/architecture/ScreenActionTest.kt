@@ -35,7 +35,6 @@ class ScreenActionTest {
             "placeholder/HomePlaceholderContent",
             "removemember/RemoveMemberContent",
             "resetpin/NewPinContent",
-            "secretunlock/SecretUnlockContent",
         )
 
     private data class Content(
