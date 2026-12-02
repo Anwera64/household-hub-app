@@ -32,7 +32,6 @@ class ScreenActionTest {
             "changepin/ChangePinContent",
             "firstrun/FirstRunContent",
             "invitecode/InviteCodeContent",
-            "invitecreate/InviteCreateContent",
             "join/JoinContent",
             "launch/LaunchContent",
             "launch/OfflineContent",

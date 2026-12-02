@@ -5,9 +5,11 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.Invite
+import com.homelab.household.presentation.invitecreate.InviteCreateAction
 import com.homelab.household.presentation.invitecreate.InviteCreateStatus
 import com.homelab.household.presentation.invitecreate.InviteCreateUiState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Making an invite code, with the real stack under it; only the hub is faked. */
@@ -104,6 +106,43 @@ class InviteCreateScreenTest {
                 seesTheCodePlaceholder()
                 seesTheNewCodeIsComing()
             }
+        }
+
+    @Test
+    fun `GIVEN an empty name field WHEN a name is typed THEN the name goes to the screen`() =
+        runComposeUiTest {
+            val actions = mutableListOf<InviteCreateAction>()
+            inviteCreateContent(InviteCreateUiState(), onAction = { actions += it })
+
+            onInviteCreate { typesTheName("Liam") }
+
+            assertEquals(listOf<InviteCreateAction>(InviteCreateAction.NameChanged("Liam")), actions)
+        }
+
+    @Test
+    fun `GIVEN no code yet WHEN new code is tapped THEN the screen is asked to make one`() =
+        runComposeUiTest {
+            val actions = mutableListOf<InviteCreateAction>()
+            inviteCreateContent(InviteCreateUiState(name = "Liam"), onAction = { actions += it })
+
+            onInviteCreate { tapsNewCode() }
+
+            assertEquals(listOf<InviteCreateAction>(InviteCreateAction.Create), actions)
+        }
+
+    @Test
+    fun `GIVEN a code on screen WHEN new code is tapped THEN the screen is asked to replace it`() =
+        runComposeUiTest {
+            val actions = mutableListOf<InviteCreateAction>()
+            val invite = Invite(code = "K7M2QP", invitedName = "Liam", isAdmin = false, expiresInSeconds = 892)
+            inviteCreateContent(
+                InviteCreateUiState(name = "Liam", invite = invite, secondsLeft = 892),
+                onAction = { actions += it },
+            )
+
+            onInviteCreate { tapsNewCode() }
+
+            assertEquals(listOf<InviteCreateAction>(InviteCreateAction.NewCode), actions)
         }
 
     @Test

@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.homelab.household.app.util.ObserveEvents
+import com.homelab.household.presentation.invitecreate.InviteCreateEvent
 import com.homelab.household.presentation.invitecreate.InviteCreateViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -19,15 +21,18 @@ fun InviteCreateScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
 
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            InviteCreateEvent.Back -> onBack()
+
+            // For a code that is easier sent over chat than read across a room.
+            is InviteCreateEvent.CopyCode -> clipboard.setText(AnnotatedString(event.code))
+        }
+    }
+
     InviteCreateContent(
         state = state,
-        onNameChange = viewModel::onNameChange,
-        onAdminChange = viewModel::onAdminChange,
-        onCreate = viewModel::create,
-        onNewCode = viewModel::newCode,
-        // For a code that is easier sent over chat than read across a room.
-        onCopy = { state.invite?.let { clipboard.setText(AnnotatedString(it.code)) } },
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }
