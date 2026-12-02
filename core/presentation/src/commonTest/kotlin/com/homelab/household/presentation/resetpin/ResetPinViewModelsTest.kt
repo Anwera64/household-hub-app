@@ -44,10 +44,10 @@ class ResetPinViewModelsTest {
     fun `GIVEN a lower-case reset code WHEN continuing THEN the screen goes to the new pin with the code upper-cased`() =
         runTest(testDispatcher) {
             val viewModel = ResetCodeViewModel()
-            viewModel.onCodeChange("p4xn7t")
+            viewModel.onAction(ResetCodeAction.CodeChanged("p4xn7t"))
 
             viewModel.events.test {
-                viewModel.onContinue()
+                viewModel.onAction(ResetCodeAction.Continue)
                 advanceUntilIdle()
 
                 assertEquals(ResetCodeEvent.GoToNewPin("P4XN7T"), awaitItem())
@@ -58,12 +58,25 @@ class ResetPinViewModelsTest {
     fun `GIVEN a reset code that is too short WHEN continuing THEN the screen says the code is incomplete`() =
         runTest(testDispatcher) {
             val viewModel = ResetCodeViewModel()
-            viewModel.onCodeChange("p4x")
+            viewModel.onAction(ResetCodeAction.CodeChanged("p4x"))
 
-            viewModel.onContinue()
+            viewModel.onAction(ResetCodeAction.Continue)
             advanceUntilIdle()
 
             assertEquals(true, viewModel.uiState.value.incomplete)
+        }
+
+    @Test
+    fun `GIVEN the reset code screen WHEN going back THEN the screen is left`() =
+        runTest(testDispatcher) {
+            val viewModel = ResetCodeViewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(ResetCodeAction.Back)
+                advanceUntilIdle()
+
+                assertEquals(ResetCodeEvent.Back, awaitItem())
+            }
         }
 
     @Test

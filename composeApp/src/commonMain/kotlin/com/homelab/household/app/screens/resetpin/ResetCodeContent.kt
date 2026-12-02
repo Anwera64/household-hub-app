@@ -24,6 +24,7 @@ import com.homelab.household.app.resources.reset_code_field
 import com.homelab.household.app.resources.reset_code_title
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
+import com.homelab.household.presentation.resetpin.ResetCodeAction
 import com.homelab.household.presentation.resetpin.ResetCodeUiState
 import org.jetbrains.compose.resources.stringResource
 
@@ -36,9 +37,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun ResetCodeContent(
     state: ResetCodeUiState,
-    onCodeChange: (String) -> Unit,
-    onContinue: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (ResetCodeAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -46,7 +45,12 @@ fun ResetCodeContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.reset_code_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(ResetCodeAction.Back) },
+                backDescription = stringResource(Res.string.reset_code_back),
+            )
+        },
         bottomBar = {
             Column(
                 modifier = Modifier
@@ -55,7 +59,7 @@ fun ResetCodeContent(
             ) {
                 PrimaryButton(
                     text = stringResource(Res.string.invite_code_continue),
-                    onClick = onContinue,
+                    onClick = { onAction(ResetCodeAction.Continue) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -79,7 +83,7 @@ fun ResetCodeContent(
             ) {
                 CodeBoxes(
                     code = state.code,
-                    onCodeChange = onCodeChange,
+                    onCodeChange = { onAction(ResetCodeAction.CodeChanged(it)) },
                     contentDescription = stringResource(Res.string.reset_code_field),
                 )
                 if (state.incomplete) {
@@ -101,6 +105,6 @@ private fun ResetCodeContentPreview(
     @PreviewParameter(ResetCodeUiStateProvider::class) state: ResetCodeUiState,
 ) {
     HearthTheme {
-        ResetCodeContent(state = state, onCodeChange = {}, onContinue = {}, onBack = {})
+        ResetCodeContent(state = state, onAction = {})
     }
 }
