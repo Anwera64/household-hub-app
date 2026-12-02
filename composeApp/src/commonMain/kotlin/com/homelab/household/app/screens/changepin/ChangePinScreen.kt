@@ -19,19 +19,17 @@ fun ChangePinScreen(
     val viewModel: ChangePinViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // The ways out of the screen, each a tap the ViewModel turned into navigation.
     ObserveEvents(viewModel.events) { event ->
         when (event) {
             ChangePinEvent.Changed -> onChange()
+            ChangePinEvent.Back -> onBack()
         }
     }
 
     ChangePinContent(
         state = state,
-        onCurrentChange = viewModel::onCurrentChange,
-        onNewChange = viewModel::onNewChange,
-        onAgainChange = viewModel::onAgainChange,
-        onChange = viewModel::change,
-        onBack = onBack,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

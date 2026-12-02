@@ -31,20 +31,31 @@ class ChangePinViewModel(
 
     private var countdown: Job? = null
 
-    fun onCurrentChange(pin: String) {
+    /** Everything the member does on the screen. */
+    fun onAction(action: ChangePinAction) {
+        when (action) {
+            is ChangePinAction.CurrentChange -> onCurrentChange(action.pin)
+            is ChangePinAction.NewChange -> onNewChange(action.pin)
+            is ChangePinAction.AgainChange -> onAgainChange(action.pin)
+            ChangePinAction.Change -> change()
+            ChangePinAction.Back -> _events.trySend(ChangePinEvent.Back)
+        }
+    }
+
+    private fun onCurrentChange(pin: String) {
         _uiState.update { it.copy(current = digits(pin), currentError = null) }
     }
 
-    fun onNewChange(pin: String) {
+    private fun onNewChange(pin: String) {
         _uiState.update { it.copy(new = digits(pin), newError = null, againMismatch = false) }
     }
 
-    fun onAgainChange(pin: String) {
+    private fun onAgainChange(pin: String) {
         _uiState.update { it.copy(again = digits(pin), againMismatch = false) }
     }
 
     /** The primary button. It is never disabled, so tapping it early says what is missing. */
-    fun change() {
+    private fun change() {
         val state = _uiState.value
         when (state.status) {
             is ChangePinStatus.Saving, is ChangePinStatus.Locked -> return
