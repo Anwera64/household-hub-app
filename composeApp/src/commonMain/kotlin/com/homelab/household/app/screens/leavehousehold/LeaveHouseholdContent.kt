@@ -45,6 +45,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.app.util.WaitPhase
 import com.homelab.household.app.util.rememberWaitPhase
+import com.homelab.household.presentation.leavehousehold.LeaveHouseholdAction
 import com.homelab.household.presentation.leavehousehold.LeaveHouseholdStatus
 import com.homelab.household.presentation.leavehousehold.LeaveHouseholdUiState
 import org.jetbrains.compose.resources.stringResource
@@ -58,9 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun LeaveHouseholdContent(
     state: LeaveHouseholdUiState,
-    onPinChange: (String) -> Unit,
-    onLeave: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (LeaveHouseholdAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wait = rememberWaitPhase(state.status == LeaveHouseholdStatus.Leaving)
@@ -71,7 +70,12 @@ fun LeaveHouseholdContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.leave_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(LeaveHouseholdAction.Back) },
+                backDescription = stringResource(Res.string.leave_back),
+            )
+        },
         bottomBar = {
             Column(
                 modifier = Modifier
@@ -81,14 +85,14 @@ fun LeaveHouseholdContent(
             ) {
                 DestructiveButton(
                     text = stringResource(if (waiting) Res.string.leave_deleting else Res.string.leave_submit),
-                    onClick = onLeave,
+                    onClick = { onAction(LeaveHouseholdAction.Leave) },
                     busy = waiting,
                     busyDescription = stringResource(Res.string.a11y_leave_deleting),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SecondaryButton(
                     text = stringResource(Res.string.leave_cancel),
-                    onClick = onBack,
+                    onClick = { onAction(LeaveHouseholdAction.Back) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SlowLine(wait)
@@ -131,7 +135,7 @@ fun LeaveHouseholdContent(
 
             PinField(
                 value = state.pin,
-                onValueChange = onPinChange,
+                onValueChange = { onAction(LeaveHouseholdAction.PinChanged(it)) },
                 label = stringResource(Res.string.leave_pin_label),
                 contentDescription = stringResource(Res.string.leave_pin_label),
                 error = refusal(state.status),
@@ -159,6 +163,6 @@ private fun LeaveHouseholdContentPreview(
     @PreviewParameter(LeaveHouseholdUiStateProvider::class) state: LeaveHouseholdUiState,
 ) {
     HearthTheme {
-        LeaveHouseholdContent(state = state, onPinChange = {}, onLeave = {}, onBack = {})
+        LeaveHouseholdContent(state = state, onAction = {})
     }
 }

@@ -4,9 +4,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
+import com.homelab.household.presentation.leavehousehold.LeaveHouseholdAction
 import com.homelab.household.presentation.leavehousehold.LeaveHouseholdStatus
 import com.homelab.household.presentation.leavehousehold.LeaveHouseholdUiState
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Leaving the household, with the real stack under it; only the hub is faked. */
 @OptIn(ExperimentalTestApi::class)
@@ -59,6 +61,28 @@ class LeaveHouseholdScreenTest {
             }
         }
     }
+
+    @Test
+    fun `GIVEN the leave screen WHEN the PIN is typed THEN it is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<LeaveHouseholdAction>()
+            leaveHouseholdContent(LeaveHouseholdUiState(), onAction = { actions += it })
+
+            onLeaveHousehold { typesThePin("135790") }
+
+            assertEquals(LeaveHouseholdAction.PinChanged("135790"), actions.first())
+        }
+
+    @Test
+    fun `GIVEN a typed PIN WHEN leave is tapped THEN leave is sent`() =
+        runComposeUiTest {
+            val actions = mutableListOf<LeaveHouseholdAction>()
+            leaveHouseholdContent(LeaveHouseholdUiState(pin = "135790"), onAction = { actions += it })
+
+            onLeaveHousehold { tapsLeave() }
+
+            assertEquals(listOf<LeaveHouseholdAction>(LeaveHouseholdAction.Leave), actions)
+        }
 
     /**
      * The most destructive action in the app, so it says plainly that it is under way.

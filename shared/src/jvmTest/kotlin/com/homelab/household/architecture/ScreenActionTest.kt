@@ -29,7 +29,6 @@ class ScreenActionTest {
         setOf(
             "launch/LaunchContent",
             "launch/OfflineContent",
-            "leavehousehold/LeaveHouseholdContent",
             "pinforgot/PinForgotContent",
             "placeholder/HomePlaceholderContent",
             "resetpin/NewPinContent",

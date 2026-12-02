@@ -27,6 +27,7 @@ import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
+import com.homelab.household.presentation.leavehousehold.LeaveHouseholdAction
 import com.homelab.household.presentation.leavehousehold.LeaveHouseholdUiState
 import org.jetbrains.compose.resources.getString
 
@@ -94,12 +95,15 @@ fun ComposeUiTest.leaveHouseholdScreen(
     }
 }
 
-/** The leave screen's content drawn for [state]. */
+/** The leave screen's content drawn for [state]; [onAction] hears what the member does. */
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.leaveHouseholdContent(state: LeaveHouseholdUiState) {
+fun ComposeUiTest.leaveHouseholdContent(
+    state: LeaveHouseholdUiState,
+    onAction: (LeaveHouseholdAction) -> Unit = {},
+) {
     setContent {
         StillTheme {
-            LeaveHouseholdContent(state = state, onPinChange = {}, onLeave = {}, onBack = {})
+            LeaveHouseholdContent(state = state, onAction = onAction)
         }
     }
 }
