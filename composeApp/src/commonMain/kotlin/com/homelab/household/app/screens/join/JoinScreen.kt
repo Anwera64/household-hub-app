@@ -31,10 +31,7 @@ fun JoinScreen(
 
     JoinContent(
         state = state,
-        onNameChange = viewModel::onNameChange,
-        onPinChange = viewModel::onPinChange,
-        onColourSelect = viewModel::onColourSelect,
-        onJoin = viewModel::join,
+        onAction = viewModel::onAction,
         modifier = modifier,
     )
 }

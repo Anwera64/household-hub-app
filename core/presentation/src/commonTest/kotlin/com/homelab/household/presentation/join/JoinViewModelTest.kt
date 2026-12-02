@@ -83,7 +83,7 @@ class JoinViewModelTest {
             everySuspend { listMembers() } returns listOf(Member(id = "emma", name = "Emma", avatarColor = taken))
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onColourSelect(taken)
+            viewModel.onAction(JoinAction.SelectColour(taken))
             assertEquals(AvatarPalette.swatches[1], viewModel.uiState.value.colour)
         }
 
@@ -93,10 +93,10 @@ class JoinViewModelTest {
             everySuspend { joinHousehold(any(), any(), any(), any()) } returns liam
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onPinChange("975310")
+            viewModel.onAction(JoinAction.PinChanged("975310"))
 
             viewModel.events.test {
-                viewModel.join()
+                viewModel.onAction(JoinAction.Join)
                 advanceUntilIdle()
 
                 assertEquals(JoinEvent.Joined, awaitItem())
@@ -111,10 +111,10 @@ class JoinViewModelTest {
         runTest(testDispatcher) {
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onNameChange("   ")
-            viewModel.onPinChange("975310")
+            viewModel.onAction(JoinAction.NameChanged("   "))
+            viewModel.onAction(JoinAction.PinChanged("975310"))
 
-            viewModel.join()
+            viewModel.onAction(JoinAction.Join)
             advanceUntilIdle()
 
             assertEquals(NameError.Missing, viewModel.uiState.value.nameError)
@@ -125,9 +125,9 @@ class JoinViewModelTest {
         runTest(testDispatcher) {
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onPinChange("975")
+            viewModel.onAction(JoinAction.PinChanged("975"))
 
-            viewModel.join()
+            viewModel.onAction(JoinAction.Join)
             advanceUntilIdle()
 
             assertEquals(PinError.NotSixDigits, viewModel.uiState.value.pinError)
@@ -139,9 +139,9 @@ class JoinViewModelTest {
             everySuspend { joinHousehold(any(), any(), any(), any()) } throws NameTakenException()
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onPinChange("975310")
+            viewModel.onAction(JoinAction.PinChanged("975310"))
 
-            viewModel.join()
+            viewModel.onAction(JoinAction.Join)
             advanceUntilIdle()
 
             assertEquals(NameError.Taken, viewModel.uiState.value.nameError)
@@ -154,9 +154,9 @@ class JoinViewModelTest {
             everySuspend { joinHousehold(any(), any(), any(), any()) } throws InviteInvalidException()
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onPinChange("975310")
+            viewModel.onAction(JoinAction.PinChanged("975310"))
 
-            viewModel.join()
+            viewModel.onAction(JoinAction.Join)
             advanceUntilIdle()
 
             assertEquals(JoinStatus.Expired, viewModel.uiState.value.status)
@@ -168,9 +168,9 @@ class JoinViewModelTest {
             everySuspend { joinHousehold(any(), any(), any(), any()) } throws ServerOfflineException()
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onPinChange("975310")
+            viewModel.onAction(JoinAction.PinChanged("975310"))
 
-            viewModel.join()
+            viewModel.onAction(JoinAction.Join)
             advanceUntilIdle()
 
             assertEquals(JoinStatus.Unreachable, viewModel.uiState.value.status)

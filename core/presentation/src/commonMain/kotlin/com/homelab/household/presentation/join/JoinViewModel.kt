@@ -42,21 +42,30 @@ class JoinViewModel(
         loadTakenColours()
     }
 
-    fun onNameChange(name: String) {
+    fun onAction(action: JoinAction) {
+        when (action) {
+            is JoinAction.NameChanged -> onNameChange(action.name)
+            is JoinAction.PinChanged -> onPinChange(action.pin)
+            is JoinAction.SelectColour -> onColourSelect(action.colour)
+            JoinAction.Join -> join()
+        }
+    }
+
+    private fun onNameChange(name: String) {
         _uiState.update { it.copy(name = name, nameError = null) }
     }
 
-    fun onPinChange(pin: String) {
+    private fun onPinChange(pin: String) {
         _uiState.update { it.copy(pin = pin.filter { c -> c in '0'..'9' }.take(Pin.LENGTH), pinError = null) }
     }
 
-    fun onColourSelect(colour: String) {
+    private fun onColourSelect(colour: String) {
         if (colour in _uiState.value.takenColours) return
         _uiState.update { it.copy(colour = colour) }
     }
 
     /** The primary button. It is never disabled, so tapping it early says what is missing. */
-    fun join() {
+    private fun join() {
         val state = _uiState.value
         if (state.status is JoinStatus.Joining) return
 
