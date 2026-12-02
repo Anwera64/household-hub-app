@@ -48,8 +48,8 @@ class CalendarConnectViewModelTest {
 
     private fun filledIn(provider: CalendarProvider = CalendarProvider.APPLE) =
         CalendarConnectViewModel(provider, connectCalendar).apply {
-            onAccountChange("emma@icloud.com")
-            onPasswordChange("abcd-efgh-ijkl-mnop")
+            onAction(CalendarConnectAction.AccountChanged("emma@icloud.com"))
+            onAction(CalendarConnectAction.PasswordChanged("abcd-efgh-ijkl-mnop"))
         }
 
     @Test
@@ -59,7 +59,7 @@ class CalendarConnectViewModelTest {
             val viewModel = filledIn()
 
             viewModel.events.test {
-                viewModel.connect()
+                viewModel.onAction(CalendarConnectAction.Connect)
                 advanceUntilIdle()
 
                 assertEquals(CalendarConnectEvent.Connected, awaitItem())
@@ -75,7 +75,7 @@ class CalendarConnectViewModelTest {
             everySuspend { connectCalendar(any(), any(), any(), any()) } throws CalendarRejectedException()
             val viewModel = filledIn()
 
-            viewModel.connect()
+            viewModel.onAction(CalendarConnectAction.Connect)
             advanceUntilIdle()
 
             assertEquals(CalendarConnectStatus.Rejected, viewModel.uiState.value.status)
@@ -88,7 +88,7 @@ class CalendarConnectViewModelTest {
             everySuspend { connectCalendar(any(), any(), any(), any()) } throws CalendarUnreachableException()
             val viewModel = filledIn()
 
-            viewModel.connect()
+            viewModel.onAction(CalendarConnectAction.Connect)
             advanceUntilIdle()
 
             assertEquals(CalendarConnectStatus.CalendarUnreachable, viewModel.uiState.value.status)
@@ -100,7 +100,7 @@ class CalendarConnectViewModelTest {
             everySuspend { connectCalendar(any(), any(), any(), any()) } throws ServerOfflineException()
             val viewModel = filledIn()
 
-            viewModel.connect()
+            viewModel.onAction(CalendarConnectAction.Connect)
             advanceUntilIdle()
 
             assertEquals(CalendarConnectStatus.HubUnreachable, viewModel.uiState.value.status)
@@ -111,7 +111,7 @@ class CalendarConnectViewModelTest {
         runTest(testDispatcher) {
             val viewModel = CalendarConnectViewModel(CalendarProvider.OTHER, connectCalendar)
 
-            viewModel.connect()
+            viewModel.onAction(CalendarConnectAction.Connect)
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -119,5 +119,43 @@ class CalendarConnectViewModelTest {
             assertEquals(true, state.passwordMissing)
             assertEquals(true, state.serverMissing)
             verifySuspend(VerifyMode.not) { connectCalendar(any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the server was flagged missing WHEN the member types one THEN the flag goes and the address is kept`() =
+        runTest(testDispatcher) {
+            val viewModel =
+                CalendarConnectViewModel(CalendarProvider.OTHER, connectCalendar).apply {
+                    onAction(CalendarConnectAction.Connect)
+                }
+
+            viewModel.onAction(CalendarConnectAction.ServerChanged("https://cloud.example.com"))
+
+            assertEquals("https://cloud.example.com", viewModel.uiState.value.server)
+            assertEquals(false, viewModel.uiState.value.serverMissing)
+        }
+
+    @Test
+    fun `GIVEN the connection screen WHEN the member goes back THEN the screen is told to leave`() =
+        runTest(testDispatcher) {
+            val viewModel = CalendarConnectViewModel(CalendarProvider.APPLE, connectCalendar)
+
+            viewModel.events.test {
+                viewModel.onAction(CalendarConnectAction.Back)
+
+                assertEquals(CalendarConnectEvent.Back, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN a refused Apple password WHEN the member asks how to make one THEN the screen is told to open the instructions`() =
+        runTest(testDispatcher) {
+            val viewModel = CalendarConnectViewModel(CalendarProvider.APPLE, connectCalendar)
+
+            viewModel.events.test {
+                viewModel.onAction(CalendarConnectAction.OpenInstructions)
+
+                assertEquals(CalendarConnectEvent.OpenInstructions, awaitItem())
+            }
         }
 }

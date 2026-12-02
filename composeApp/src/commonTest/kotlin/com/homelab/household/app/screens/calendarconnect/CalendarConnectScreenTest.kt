@@ -1,10 +1,13 @@
 package com.homelab.household.app.screens.calendarconnect
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.CalendarProvider
+import com.homelab.household.presentation.calendarconnect.CalendarConnectAction
+import com.homelab.household.presentation.calendarconnect.CalendarConnectUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -93,20 +96,78 @@ class CalendarConnectScreenTest {
             runComposeUiTest {
                 setContent {
                     StillTheme {
-                        CalendarConnectContent(
-                            state = state,
-                            onAccountChange = {},
-                            onPasswordChange = {},
-                            onServerChange = {},
-                            onConnect = {},
-                            onOpenInstructions = {},
-                            onBack = {},
-                        )
+                        CalendarConnectContent(state = state, onAction = {})
                     }
                 }
 
                 onCalendarConnect { seesTheServerField() }
             }
         }
+    }
+
+    @Test
+    fun `GIVEN an empty Apple form WHEN the member types the account THEN it asks to change the account`() {
+        val actions = mutableListOf<CalendarConnectAction>()
+
+        runComposeUiTest {
+            calendarConnectContent(CalendarConnectUiState(CalendarProvider.APPLE), onAction = { actions += it })
+
+            onCalendarConnect { typesTheAppleAccount("emma@icloud.com") }
+        }
+
+        assertEquals(listOf<CalendarConnectAction>(CalendarConnectAction.AccountChanged("emma@icloud.com")), actions)
+    }
+
+    @Test
+    fun `GIVEN an empty Apple form WHEN the member types the password THEN it asks to change the password`() {
+        val actions = mutableListOf<CalendarConnectAction>()
+
+        runComposeUiTest {
+            calendarConnectContent(CalendarConnectUiState(CalendarProvider.APPLE), onAction = { actions += it })
+
+            onCalendarConnect { typesTheApplePassword("abcd-efgh-ijkl-mnop") }
+        }
+
+        assertEquals(
+            listOf<CalendarConnectAction>(CalendarConnectAction.PasswordChanged("abcd-efgh-ijkl-mnop")),
+            actions,
+        )
+    }
+
+    @Test
+    fun `GIVEN an empty form for another server WHEN the member types the server THEN it asks to change the server`() {
+        val actions = mutableListOf<CalendarConnectAction>()
+
+        runComposeUiTest {
+            calendarConnectContent(CalendarConnectUiState(CalendarProvider.OTHER), onAction = { actions += it })
+
+            onCalendarConnect { typesTheServer("https://cloud.example.com") }
+        }
+
+        assertEquals(
+            listOf<CalendarConnectAction>(CalendarConnectAction.ServerChanged("https://cloud.example.com")),
+            actions,
+        )
+    }
+
+    @Test
+    fun `GIVEN an Apple form WHEN the member taps connect THEN it asks to connect`() {
+        val actions = mutableListOf<CalendarConnectAction>()
+
+        runComposeUiTest {
+            calendarConnectContent(CalendarConnectUiState(CalendarProvider.APPLE), onAction = { actions += it })
+
+            onCalendarConnect { tapsConnect() }
+        }
+
+        assertEquals(listOf<CalendarConnectAction>(CalendarConnectAction.Connect), actions)
+    }
+
+    /** The form drawn from [state] alone, with no hub under it, every action it sends handed to [onAction]. */
+    private fun ComposeUiTest.calendarConnectContent(
+        state: CalendarConnectUiState,
+        onAction: (CalendarConnectAction) -> Unit,
+    ) {
+        setContent { StillTheme { CalendarConnectContent(state = state, onAction = onAction) } }
     }
 }
