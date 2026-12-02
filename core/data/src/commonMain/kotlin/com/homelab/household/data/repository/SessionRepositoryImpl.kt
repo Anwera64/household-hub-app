@@ -217,8 +217,10 @@ class SessionRepositoryImpl(
      * An unreachable hub is waited out, never thrown. It is what a locked phone looks like from
      * here, and the turn it is waiting on is fine — telling someone their answer failed because
      * the screen went dark was the bug. Every way out is an event: [ChatStreamEvent.Done],
-     * [ChatStreamEvent.TurnFailed] when the hub says nothing is running and no answer came, or
-     * [ChatStreamEvent.StillWorking] past the ceiling, which the screen can resume from later.
+     * [ChatStreamEvent.TurnFailed] when the hub says nothing is running and no answer came. Past
+     * the ceiling it says [ChatStreamEvent.StillWorking] — again after each new stall, since words
+     * heard start the wait over — and keeps asking every 30 s until the turn ends or the caller
+     * stops collecting, so an answer the hub finishes still lands while the chat stays open.
      */
     private fun recoverReply(
         sessionId: String,
@@ -233,6 +235,7 @@ class SessionRepositoryImpl(
             var canResume = resumable
             var wait = pollDelayMs
             var waited = 0L
+            var saidStillWorking = false
 
             while (true) {
                 if (canResume) {
@@ -252,6 +255,7 @@ class SessionRepositoryImpl(
                         Resumed.PROGRESSED -> {
                             wait = pollDelayMs
                             waited = 0L
+                            saidStillWorking = false
                         }
 
                         Resumed.DROPPED -> {}
@@ -264,13 +268,15 @@ class SessionRepositoryImpl(
                     }
                 }
 
-                if (waited >= MAX_RECOVERY_WAIT_MS) {
+                // Past the ceiling the screen says so, once per stall, and the phone keeps asking
+                // slowly: "It'll appear here when it's done" has to stay true while the chat is open.
+                if (waited >= MAX_RECOVERY_WAIT_MS && !saidStillWorking) {
                     emit(ChatStreamEvent.StillWorking)
-                    return@flow
+                    saidStillWorking = true
                 }
                 delay(wait)
                 waited += wait
-                wait = (wait * 1.5).toLong()
+                wait = minOf((wait * 1.5).toLong(), STILL_WORKING_POLL_MS)
             }
         }
 
@@ -360,5 +366,8 @@ class SessionRepositoryImpl(
 
     private companion object {
         const val MAX_RECOVERY_WAIT_MS = 60_000L
+
+        /** The longest wait between asks, reached once the turn is still working. */
+        const val STILL_WORKING_POLL_MS = 30_000L
     }
 }

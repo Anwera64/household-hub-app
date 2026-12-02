@@ -27,9 +27,12 @@ import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -251,17 +254,20 @@ class SessionRepositoryTest {
         }
 
     @Test
-    fun `GIVEN the hub busy and never finishing WHEN a turn is sent THEN the wait ends quietly rather than failing`() =
+    fun `GIVEN the hub busy and never finishing WHEN a turn is sent THEN it says still working rather than failing`() =
         runTest {
             val remote = mock<SessionRemoteDataSource>()
             every { remote.openChatStream(any(), any()) } returns flow { throw SessionConflictException() }
             everySuspend { remote.fetchSession("s-1") } returns
                 detailDto("s-1", listOf(messageDto("m1", "s-1", "user", "Hello")), turnRunning = true)
 
-            val events = repository(remote, pollDelayMs = 1000).streamChatTurn("s-1", "Hello").toList()
+            val event =
+                repository(remote, pollDelayMs = 1000)
+                    .streamChatTurn("s-1", "Hello")
+                    .first { it == ChatStreamEvent.StillWorking || it is ChatStreamEvent.TurnFailed }
 
             // telling someone their question failed because we stopped watching is a lie.
-            assertEquals(ChatStreamEvent.StillWorking, events.last())
+            assertEquals(ChatStreamEvent.StillWorking, event)
         }
 
     /**
@@ -303,9 +309,12 @@ class SessionRepositoryTest {
                 }
             every { remote.resumeTurnStream("s-1") } returns flow { throw ServerOfflineException("Locked") }
 
-            val events = repository(remote, pollDelayMs = 1000).streamChatTurn("s-1", "Hello").toList()
+            val event =
+                repository(remote, pollDelayMs = 1000)
+                    .streamChatTurn("s-1", "Hello")
+                    .first { it == ChatStreamEvent.StillWorking }
 
-            assertEquals(ChatStreamEvent.StillWorking, events.last())
+            assertEquals(ChatStreamEvent.StillWorking, event)
         }
 
     @Test
@@ -590,7 +599,7 @@ class SessionRepositoryTest {
         }
 
     @Test
-    fun `GIVEN a turn still running after a minute WHEN it is polled THEN the wait ends but the turn does not`() =
+    fun `GIVEN a turn still running after a minute WHEN it is polled THEN it says still working and the turn goes on`() =
         runTest {
             val remote = mock<SessionRemoteDataSource>()
             every { remote.resumeTurnStream("s-1") } returns flow { throw TurnGoneException() }
@@ -606,12 +615,99 @@ class SessionRepositoryTest {
                     turnRunning = true,
                 )
 
-            val events =
+            val event =
                 repository(remote, pollDelayMs = 1000)
                     .streamChatTurn("s-1", "What's left before Friday?")
-                    .toList()
+                    .first { it == ChatStreamEvent.StillWorking || it is ChatStreamEvent.TurnFailed }
 
-            assertEquals(ChatStreamEvent.StillWorking, events.last())
+            assertEquals(ChatStreamEvent.StillWorking, event)
+        }
+
+    /**
+     * "Still working" promises the answer will appear when it is done. It used to be where the
+     * phone stopped asking, so a network that came back a minute later brought nothing until the
+     * chat was opened again. These run on the virtual clock: the flow no longer ends on its own.
+     */
+    @Test
+    fun `GIVEN a turn past the wait WHEN the hub comes back with the answer THEN the answer arrives after Still working`() =
+        runTest {
+            val remote = mock<SessionRemoteDataSource>()
+            every { remote.openChatStream(any(), any()) } returns
+                flow {
+                    emit(ChatStreamEvent.Delta("Three"))
+                    throw ServerOfflineException("Stream dropped")
+                }
+            every { remote.resumeTurnStream("s-1") } returns
+                flow {
+                    if (testScheduler.currentTime < 90_000) throw ServerOfflineException("Airplane mode")
+                    throw TurnGoneException()
+                }
+            everySuspend { remote.fetchSession("s-1") } returns
+                detailDto(
+                    "s-1",
+                    listOf(
+                        messageDto("m1", "s-1", "user", "Hello"),
+                        messageDto("m2", "s-1", "assistant", "Three things before Friday"),
+                    ),
+                )
+            val events = mutableListOf<ChatStreamEvent>()
+
+            backgroundScope.launch {
+                repository(remote, pollDelayMs = 1000).streamChatTurn("s-1", "Hello").collect { events += it }
+            }
+            advanceTimeBy(120_000)
+
+            assertEquals(ChatStreamEvent.StillWorking, events[events.size - 2])
+            assertEquals("Three things before Friday", (events.last() as ChatStreamEvent.Done).assistantContent)
+        }
+
+    @Test
+    fun `GIVEN a turn past the wait WHEN the hub stays away THEN it asks again every 30 seconds`() =
+        runTest {
+            val remote = mock<SessionRemoteDataSource>()
+            every { remote.openChatStream(any(), any()) } returns
+                flow {
+                    emit(ChatStreamEvent.Delta("Three"))
+                    throw ServerOfflineException("Stream dropped")
+                }
+            val asks = mutableListOf<Long>()
+            every { remote.resumeTurnStream("s-1") } returns
+                flow {
+                    asks += testScheduler.currentTime
+                    throw ServerOfflineException("Airplane mode")
+                }
+
+            backgroundScope.launch {
+                repository(remote, pollDelayMs = 1000).streamChatTurn("s-1", "Hello").collect {}
+            }
+            advanceTimeBy(240_000)
+
+            assertEquals(4, asks.count { it in 120_000..240_000 })
+        }
+
+    @Test
+    fun `GIVEN a turn that stalls again after resumed words WHEN the wait passes the ceiling a second time THEN it says still working again`() =
+        runTest {
+            val remote = mock<SessionRemoteDataSource>()
+            every { remote.openChatStream(any(), any()) } returns
+                flow {
+                    emit(ChatStreamEvent.Delta("Three"))
+                    throw ServerOfflineException("Stream dropped")
+                }
+            every { remote.resumeTurnStream("s-1") } returns
+                flow {
+                    // The ask about 30 seconds after the first "Still working" hears a few words.
+                    if (testScheduler.currentTime in 100_000..110_000) emit(ChatStreamEvent.Delta(" things"))
+                    throw ServerOfflineException("Airplane mode")
+                }
+            val events = mutableListOf<ChatStreamEvent>()
+
+            backgroundScope.launch {
+                repository(remote, pollDelayMs = 1000).streamChatTurn("s-1", "Hello").collect { events += it }
+            }
+            advanceTimeBy(200_000)
+
+            assertEquals(2, events.count { it == ChatStreamEvent.StillWorking })
         }
 
     @Test

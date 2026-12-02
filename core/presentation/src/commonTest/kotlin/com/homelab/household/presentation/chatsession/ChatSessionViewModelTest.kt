@@ -1876,6 +1876,105 @@ class ChatSessionViewModelTest {
             verify(VerifyMode.exactly(0)) { resumeTurnUseCase(any(), any()) }
         }
 
+    // ---- still working while the chat stays open ----------------------------
+
+    @Test
+    fun `GIVEN an answer still working WHEN the hub finishes it THEN it shows without leaving the chat`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            every { streamChatTurnUseCase("s-1", any(), any()) } returns
+                flowOf(
+                    ChatStreamEvent.Delta("Hel"),
+                    ChatStreamEvent.StillWorking,
+                    ChatStreamEvent.Done(messageId = "m2", assistantContent = "Hello", agentName = "Assistant"),
+                )
+
+            viewModel.onAction(ChatSessionAction.Send("Say hello"))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Hello", state.messages.last { it.role == MessageRole.ASSISTANT }.content)
+            assertEquals(TurnState.Idle, state.turnState)
+        }
+
+    @Test
+    fun `GIVEN an answer still working WHEN the app goes to the background THEN the phone stops asking`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            var stopped = false
+            every { streamChatTurnUseCase("s-1", any(), any()) } returns
+                flow {
+                    emit(ChatStreamEvent.Delta("Hel"))
+                    emit(ChatStreamEvent.StillWorking)
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        stopped = true
+                    }
+                }
+            viewModel.onAction(ChatSessionAction.Send("Say hello"))
+            advanceUntilIdle()
+
+            viewModel.onBackground()
+            advanceUntilIdle()
+
+            assertTrue(stopped, "nothing asks the hub while the app is away")
+            assertEquals(TurnState.StillWorking, viewModel.uiState.value.turnState)
+        }
+
+    @Test
+    fun `GIVEN an answer streaming while the app is in the background WHEN the stream drops THEN the phone stops asking`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            val drops = CompletableDeferred<Unit>()
+            var stopped = false
+            every { streamChatTurnUseCase("s-1", any(), any()) } returns
+                flow {
+                    emit(ChatStreamEvent.Delta("Hel"))
+                    drops.await()
+                    emit(ChatStreamEvent.Reconnecting)
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        stopped = true
+                    }
+                }
+            viewModel.onAction(ChatSessionAction.Send("Say hello"))
+            advanceUntilIdle()
+            viewModel.onBackground()
+            advanceUntilIdle()
+
+            drops.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(stopped, "nothing asks the hub while the app is away")
+            assertEquals(TurnState.Reconnecting, viewModel.uiState.value.turnState)
+        }
+
+    @Test
+    fun `GIVEN an answer streaming WHEN the app goes to the background THEN it keeps streaming`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            var stopped = false
+            every { streamChatTurnUseCase("s-1", any(), any()) } returns
+                flow {
+                    emit(ChatStreamEvent.Delta("Hel"))
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        stopped = true
+                    }
+                }
+            viewModel.onAction(ChatSessionAction.Send("Say hello"))
+            advanceUntilIdle()
+
+            viewModel.onBackground()
+            advanceUntilIdle()
+
+            assertFalse(stopped, "a live stream costs nothing to keep")
+            assertEquals(TurnState.Streaming, viewModel.uiState.value.turnState)
+        }
+
     // ---- opening a conversation mid-turn --------------------------------------
 
     private fun question(id: String = "m1") =
