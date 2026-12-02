@@ -56,6 +56,7 @@ import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.domain.model.CalendarProvider
 import com.homelab.household.domain.model.CalendarSignInFailure
+import com.homelab.household.presentation.googlesignin.GoogleSignInAction
 import com.homelab.household.presentation.googlesignin.GoogleSignInStatus
 import com.homelab.household.presentation.googlesignin.GoogleSignInUiState
 import org.jetbrains.compose.resources.StringResource
@@ -72,8 +73,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun GoogleCalendarSignInContent(
     state: GoogleSignInUiState,
-    onSignIn: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (GoogleSignInAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -84,7 +84,7 @@ fun GoogleCalendarSignInContent(
         modifier = modifier,
         header = {
             HearthTopBar(
-                onBack = onBack,
+                onBack = { onAction(GoogleSignInAction.Back) },
                 backDescription = stringResource(Res.string.calendar_back),
                 titleContent = {
                     Row(
@@ -113,7 +113,7 @@ fun GoogleCalendarSignInContent(
                                 else -> Res.string.google_signin_button
                             },
                         ),
-                    onClick = onSignIn,
+                    onClick = { onAction(GoogleSignInAction.SignIn) },
                     busy = state.busy,
                     busyDescription = stringResource(Res.string.a11y_google_signin_waiting),
                     modifier = Modifier.fillMaxWidth(),
@@ -261,6 +261,6 @@ private fun GoogleCalendarSignInContentPreview(
     @PreviewParameter(GoogleSignInUiStateProvider::class) state: GoogleSignInUiState,
 ) {
     HearthTheme {
-        GoogleCalendarSignInContent(state = state, onSignIn = {}, onBack = {})
+        GoogleCalendarSignInContent(state = state, onAction = {})
     }
 }

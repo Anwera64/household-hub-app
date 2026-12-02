@@ -50,7 +50,7 @@ class GoogleCalendarSignInViewModelTest {
             val viewModel = viewModel()
 
             viewModel.events.test {
-                viewModel.signIn()
+                viewModel.onAction(GoogleSignInAction.SignIn)
                 advanceUntilIdle()
 
                 assertEquals(GoogleSignInEvent.OpenBrowser(googlePage), awaitItem())
@@ -65,7 +65,7 @@ class GoogleCalendarSignInViewModelTest {
             everySuspend { startSignIn() } calls { page.await() }
             val viewModel = viewModel()
 
-            viewModel.signIn()
+            viewModel.onAction(GoogleSignInAction.SignIn)
             runCurrent()
 
             assertEquals(GoogleSignInStatus.Starting, viewModel.uiState.value.status)
@@ -77,9 +77,9 @@ class GoogleCalendarSignInViewModelTest {
         runTest(testDispatcher) {
             everySuspend { startSignIn() } returns googlePage
             val viewModel = viewModel()
-            viewModel.signIn()
+            viewModel.onAction(GoogleSignInAction.SignIn)
 
-            viewModel.signIn()
+            viewModel.onAction(GoogleSignInAction.SignIn)
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.exactly(1)) { startSignIn() }
@@ -93,7 +93,7 @@ class GoogleCalendarSignInViewModelTest {
             viewModel.events.test {
                 skipItems(1) // opening the browser, from inBrowser()
 
-                viewModel.onBrowserReturned("hyggehub://calendar/connected")
+                viewModel.onAction(GoogleSignInAction.BrowserReturned("hyggehub://calendar/connected"))
                 advanceUntilIdle()
 
                 assertEquals(GoogleSignInEvent.Connected, awaitItem())
@@ -105,7 +105,7 @@ class GoogleCalendarSignInViewModelTest {
         runTest(testDispatcher) {
             val viewModel = inBrowser()
 
-            viewModel.onBrowserReturned("hyggehub://calendar/failed?reason=denied")
+            viewModel.onAction(GoogleSignInAction.BrowserReturned("hyggehub://calendar/failed?reason=denied"))
 
             assertEquals(GoogleSignInStatus.Failed(CalendarSignInFailure.DENIED), viewModel.uiState.value.status)
         }
@@ -115,7 +115,7 @@ class GoogleCalendarSignInViewModelTest {
         runTest(testDispatcher) {
             val viewModel = inBrowser()
 
-            viewModel.onBrowserReturned(null)
+            viewModel.onAction(GoogleSignInAction.BrowserReturned(null))
 
             assertEquals(GoogleSignInStatus.Idle, viewModel.uiState.value.status)
         }
@@ -126,7 +126,7 @@ class GoogleCalendarSignInViewModelTest {
             everySuspend { startSignIn() } throws ServerOfflineException()
             val viewModel = viewModel()
 
-            viewModel.signIn()
+            viewModel.onAction(GoogleSignInAction.SignIn)
             advanceUntilIdle()
 
             assertEquals(GoogleSignInStatus.HubUnreachable, viewModel.uiState.value.status)
@@ -138,7 +138,7 @@ class GoogleCalendarSignInViewModelTest {
             everySuspend { startSignIn() } throws GoogleSignInUnavailableException()
             val viewModel = viewModel()
 
-            viewModel.signIn()
+            viewModel.onAction(GoogleSignInAction.SignIn)
             advanceUntilIdle()
 
             assertEquals(GoogleSignInStatus.Unavailable, viewModel.uiState.value.status)
@@ -150,16 +150,30 @@ class GoogleCalendarSignInViewModelTest {
             everySuspend { startSignIn() } throws UpstreamGatewayException(statusCode = 500)
             val viewModel = viewModel()
 
-            viewModel.signIn()
+            viewModel.onAction(GoogleSignInAction.SignIn)
             advanceUntilIdle()
 
             assertEquals(GoogleSignInStatus.Failed(CalendarSignInFailure.FAILED), viewModel.uiState.value.status)
         }
 
+    @Test
+    fun `GIVEN the sign-in screen WHEN the member goes back THEN the screen hands back without signing in`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(GoogleSignInAction.Back)
+                advanceUntilIdle()
+
+                assertEquals(GoogleSignInEvent.Back, awaitItem())
+            }
+            verifySuspend(VerifyMode.not) { startSignIn() }
+        }
+
     private fun TestScope.inBrowser(): GoogleCalendarSignInViewModel {
         everySuspend { startSignIn() } returns googlePage
         return viewModel().also {
-            it.signIn()
+            it.onAction(GoogleSignInAction.SignIn)
             advanceUntilIdle()
         }
     }

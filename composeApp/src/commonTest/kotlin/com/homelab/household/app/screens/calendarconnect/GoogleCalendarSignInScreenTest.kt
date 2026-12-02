@@ -5,6 +5,8 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeExternalApps
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
+import com.homelab.household.presentation.googlesignin.GoogleSignInAction
+import com.homelab.household.presentation.googlesignin.GoogleSignInUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -89,10 +91,24 @@ class GoogleCalendarSignInScreenTest {
 
         states.forEach { state ->
             runComposeUiTest {
-                setContent { StillTheme { GoogleCalendarSignInContent(state = state, onSignIn = {}, onBack = {}) } }
+                setContent { StillTheme { GoogleCalendarSignInContent(state = state, onAction = {}) } }
 
                 onGoogleCalendarSignIn { seesTheStepsInTheBrowser() }
             }
         }
+    }
+
+    @Test
+    fun `GIVEN the screen is ready WHEN the member taps sign in THEN it asks to sign in`() {
+        val actions = mutableListOf<GoogleSignInAction>()
+
+        runComposeUiTest {
+            setContent {
+                StillTheme { GoogleCalendarSignInContent(state = GoogleSignInUiState(), onAction = actions::add) }
+            }
+
+            onGoogleCalendarSignIn { tapsSignIn() }
+        }
+        assertEquals(listOf<GoogleSignInAction>(GoogleSignInAction.SignIn), actions)
     }
 }

@@ -30,7 +30,15 @@ class GoogleCalendarSignInViewModel(
     private val _events = Channel<GoogleSignInEvent>(Channel.BUFFERED)
     val events: Flow<GoogleSignInEvent> = _events.receiveAsFlow()
 
-    fun signIn() {
+    fun onAction(action: GoogleSignInAction) {
+        when (action) {
+            GoogleSignInAction.SignIn -> signIn()
+            is GoogleSignInAction.BrowserReturned -> onBrowserReturned(action.address)
+            GoogleSignInAction.Back -> viewModelScope.launch { _events.send(GoogleSignInEvent.Back) }
+        }
+    }
+
+    private fun signIn() {
         if (_uiState.value.busy) return
         _uiState.update { it.copy(status = GoogleSignInStatus.Starting) }
         viewModelScope.launch {
@@ -45,7 +53,7 @@ class GoogleCalendarSignInViewModel(
     }
 
     /** [address] is where the browser came back to, or null when it was closed before the hub answered. */
-    fun onBrowserReturned(address: String?) {
+    private fun onBrowserReturned(address: String?) {
         when (val result = CalendarSignInResult.fromCallback(address)) {
             CalendarSignInResult.Connected -> {
                 _uiState.update { it.copy(status = GoogleSignInStatus.Idle) }
