@@ -43,10 +43,10 @@ class RemoveMemberViewModelTest {
         runTest(testDispatcher) {
             everySuspend { removeMember(any()) } returns Unit
             val viewModel = viewModel()
-            viewModel.onNameChange("  liam ")
+            viewModel.onAction(RemoveMemberAction.NameChanged("  liam "))
 
             viewModel.events.test {
-                viewModel.remove()
+                viewModel.onAction(RemoveMemberAction.Remove)
                 advanceUntilIdle()
 
                 assertEquals(RemoveMemberEvent.Removed, awaitItem())
@@ -58,9 +58,9 @@ class RemoveMemberViewModelTest {
     fun `GIVEN a name that does not match WHEN removing THEN the screen says the name does not match`() =
         runTest(testDispatcher) {
             val viewModel = viewModel()
-            viewModel.onNameChange("Li")
+            viewModel.onAction(RemoveMemberAction.NameChanged("Li"))
 
-            viewModel.remove()
+            viewModel.onAction(RemoveMemberAction.Remove)
             advanceUntilIdle()
 
             assertEquals(true, viewModel.uiState.value.nameMismatch)
@@ -71,11 +71,25 @@ class RemoveMemberViewModelTest {
         runTest(testDispatcher) {
             everySuspend { removeMember(any()) } throws ServerOfflineException()
             val viewModel = viewModel()
-            viewModel.onNameChange("Liam")
+            viewModel.onAction(RemoveMemberAction.NameChanged("Liam"))
 
-            viewModel.remove()
+            viewModel.onAction(RemoveMemberAction.Remove)
             advanceUntilIdle()
 
             assertEquals(RemoveMemberStatus.Unreachable, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN the remove screen WHEN back is tapped THEN the screen is left and nobody is removed`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(RemoveMemberAction.Back)
+                advanceUntilIdle()
+
+                assertEquals(RemoveMemberEvent.Back, awaitItem())
+            }
+            verifySuspend(VerifyMode.not) { removeMember(any()) }
         }
 }

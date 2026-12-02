@@ -25,12 +25,20 @@ class RemoveMemberViewModel(
     private val _events = Channel<RemoveMemberEvent>(Channel.BUFFERED)
     val events: Flow<RemoveMemberEvent> = _events.receiveAsFlow()
 
-    fun onNameChange(name: String) {
+    fun onAction(action: RemoveMemberAction) {
+        when (action) {
+            is RemoveMemberAction.NameChanged -> nameChanged(action.name)
+            RemoveMemberAction.Remove -> remove()
+            RemoveMemberAction.Back -> viewModelScope.launch { _events.send(RemoveMemberEvent.Back) }
+        }
+    }
+
+    private fun nameChanged(name: String) {
         _uiState.update { it.copy(typedName = name, nameMismatch = false) }
     }
 
     /** The primary button. It is never disabled, so tapping it early says what is missing. */
-    fun remove() {
+    private fun remove() {
         val state = _uiState.value
         if (state.status is RemoveMemberStatus.Removing) return
 
