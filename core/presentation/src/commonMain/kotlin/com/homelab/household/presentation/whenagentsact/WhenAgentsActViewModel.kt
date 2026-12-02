@@ -10,9 +10,12 @@ import com.homelab.household.domain.model.alwaysAsks
 import com.homelab.household.domain.usecase.GetToolApprovalsUseCase
 import com.homelab.household.domain.usecase.SetToolApprovalUseCase
 import com.homelab.household.domain.util.runCatchingSafe
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -27,12 +30,25 @@ class WhenAgentsActViewModel(
     private val _uiState = MutableStateFlow(WhenAgentsActUiState())
     val uiState: StateFlow<WhenAgentsActUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<WhenAgentsActEvent>(Channel.BUFFERED)
+
+    /** The way out, once per tap: the screen turns it into navigation. */
+    val events: Flow<WhenAgentsActEvent> = _events.receiveAsFlow()
+
     init {
         load()
     }
 
+    fun onAction(action: WhenAgentsActAction) {
+        when (action) {
+            WhenAgentsActAction.Back -> _events.trySend(WhenAgentsActEvent.Back)
+            is WhenAgentsActAction.Toggle -> toggle(action.tool, action.action, action.automatic)
+            WhenAgentsActAction.Retry -> load()
+        }
+    }
+
     /** Also the "Try again" when the hub didn't answer. */
-    fun load() {
+    private fun load() {
         _uiState.update { it.copy(status = WhenAgentsActStatus.Loading) }
         viewModelScope.launch {
             runCatchingSafe { getToolApprovals() }.fold(
@@ -48,7 +64,7 @@ class WhenAgentsActViewModel(
      * The switch moves at once; the hub's answer then becomes the whole list. If the hub won't
      * save it, the switch goes back to what the hub still has, and the screen says why.
      */
-    fun onToggle(
+    private fun toggle(
         tool: String,
         action: ToolAction,
         automatic: Boolean,

@@ -43,6 +43,7 @@ import com.homelab.household.domain.usecase.ToggleSecretModeUseCase
 import com.homelab.household.presentation.memories.LocalEventTime
 import com.homelab.household.presentation.memories.LocalTime
 import com.homelab.household.presentation.memories.MemoryAge
+import com.homelab.household.presentation.whenagentsact.WhenAgentsActAction
 import com.homelab.household.presentation.whenagentsact.WhenAgentsActViewModel
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
@@ -1372,7 +1373,7 @@ class ChatSessionViewModelTest {
                     .first { it.action == ToolAction.Create }
             }
 
-            settings.onToggle(HubTool.CALENDAR_WRITE, ToolAction.Create, automatic = false)
+            settings.onAction(WhenAgentsActAction.Toggle(HubTool.CALENDAR_WRITE, ToolAction.Create, automatic = false))
             advanceUntilIdle()
 
             assertFalse(addEvents().automatic)

@@ -39,7 +39,6 @@ class ScreenActionTest {
             "removemember/RemoveMemberContent",
             "resetpin/NewPinContent",
             "secretunlock/SecretUnlockContent",
-            "whenagentsact/WhenAgentsActContent",
         )
 
     private data class Content(

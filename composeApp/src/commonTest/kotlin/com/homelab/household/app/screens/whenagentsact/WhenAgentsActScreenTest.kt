@@ -5,7 +5,11 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
+import com.homelab.household.domain.model.HubTool
+import com.homelab.household.domain.model.ToolAction
+import com.homelab.household.presentation.whenagentsact.WhenAgentsActAction
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -93,16 +97,33 @@ class WhenAgentsActScreenTest {
             runComposeUiTest {
                 setContent {
                     StillTheme {
-                        WhenAgentsActContent(state = state, onBack = {}, onToggle = {
-                            _,
-                            _,
-                            _,
-                            ->
-                        }, onRetry = {})
+                        WhenAgentsActContent(state = state, onAction = {})
                     }
                 }
                 onWhenAgentsAct { seesTheTitle() }
             }
         }
+    }
+
+    @Test
+    fun `GIVEN adding events is automatic WHEN its switch is turned off THEN the screen asks for it to ask`() {
+        val state = WhenAgentsActUiStateProvider().values.first()
+        val actions = mutableListOf<WhenAgentsActAction>()
+
+        runComposeUiTest {
+            setContent { StillTheme { WhenAgentsActContent(state = state, onAction = { actions += it }) } }
+
+            onWhenAgentsAct {
+                seesAddingEventsIsAutomatic()
+                switchesAddingEvents()
+            }
+        }
+
+        assertEquals(
+            listOf<WhenAgentsActAction>(
+                WhenAgentsActAction.Toggle(HubTool.CALENDAR_WRITE, ToolAction.Create, automatic = false),
+            ),
+            actions,
+        )
     }
 }

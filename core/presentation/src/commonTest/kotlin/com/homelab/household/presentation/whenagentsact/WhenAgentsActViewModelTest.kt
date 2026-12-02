@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.whenagentsact
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.HubTool
 import com.homelab.household.domain.model.ToolAction
@@ -115,7 +116,7 @@ class WhenAgentsActViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
             everySuspend { getToolApprovals() } returns hubList
-            viewModel.load()
+            viewModel.onAction(WhenAgentsActAction.Retry)
             advanceUntilIdle()
 
             assertEquals(WhenAgentsActStatus.Ready, viewModel.uiState.value.status)
@@ -142,7 +143,7 @@ class WhenAgentsActViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onToggle(HubTool.DOCUMENT_WRITER, ToolAction.Create, automatic = true)
+            viewModel.onAction(WhenAgentsActAction.Toggle(HubTool.DOCUMENT_WRITER, ToolAction.Create, automatic = true))
             runCurrent()
             assertEquals(
                 true,
@@ -179,7 +180,7 @@ class WhenAgentsActViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onToggle(HubTool.CALENDAR_WRITE, ToolAction.Create, automatic = false)
+            viewModel.onAction(WhenAgentsActAction.Toggle(HubTool.CALENDAR_WRITE, ToolAction.Create, automatic = false))
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
@@ -195,7 +196,7 @@ class WhenAgentsActViewModelTest {
             everySuspend { setToolApproval(any(), any(), any()) } throws IllegalStateException("400")
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onToggle(HubTool.CALENDAR_WRITE, ToolAction.Update, automatic = true)
+            viewModel.onAction(WhenAgentsActAction.Toggle(HubTool.CALENDAR_WRITE, ToolAction.Update, automatic = true))
             advanceUntilIdle()
             assertEquals(SaveFailure.Failed, viewModel.uiState.value.saveFailure)
         }
@@ -207,10 +208,10 @@ class WhenAgentsActViewModelTest {
             everySuspend { setToolApproval(any(), any(), any()) } throws IllegalStateException("400")
             val viewModel = viewModel()
             advanceUntilIdle()
-            viewModel.onToggle(HubTool.CALENDAR_WRITE, ToolAction.Update, automatic = true)
+            viewModel.onAction(WhenAgentsActAction.Toggle(HubTool.CALENDAR_WRITE, ToolAction.Update, automatic = true))
             advanceUntilIdle()
             everySuspend { setToolApproval(any(), any(), any()) } returns hubList
-            viewModel.onToggle(HubTool.CALENDAR_WRITE, ToolAction.Update, automatic = true)
+            viewModel.onAction(WhenAgentsActAction.Toggle(HubTool.CALENDAR_WRITE, ToolAction.Update, automatic = true))
             runCurrent()
 
             assertNull(viewModel.uiState.value.saveFailure)
@@ -223,7 +224,7 @@ class WhenAgentsActViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onToggle(HubTool.CALENDAR_WRITE, ToolAction.Delete, automatic = true)
+            viewModel.onAction(WhenAgentsActAction.Toggle(HubTool.CALENDAR_WRITE, ToolAction.Delete, automatic = true))
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.not) { setToolApproval(any(), any(), any()) }
@@ -261,9 +262,23 @@ class WhenAgentsActViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
 
-            viewModel.onToggle(HubTool.FORGET, ToolAction.Delete, automatic = true)
+            viewModel.onAction(WhenAgentsActAction.Toggle(HubTool.FORGET, ToolAction.Delete, automatic = true))
             advanceUntilIdle()
 
             verifySuspend(VerifyMode.not) { setToolApproval(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN the settings on screen WHEN going back THEN the screen is asked to leave`() =
+        runTest(testDispatcher) {
+            everySuspend { getToolApprovals() } returns hubList
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(WhenAgentsActAction.Back)
+
+                assertEquals(WhenAgentsActEvent.Back, awaitItem())
+            }
         }
 }
