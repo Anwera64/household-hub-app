@@ -36,7 +36,16 @@ class CalendarChooseViewModel(
         load()
     }
 
-    fun load() {
+    fun onAction(action: CalendarChooseAction) {
+        when (action) {
+            CalendarChooseAction.Back -> _events.trySend(CalendarChooseEvent.Back)
+            is CalendarChooseAction.Toggle -> toggle(action.key)
+            CalendarChooseAction.Done -> done()
+            CalendarChooseAction.Retry -> load()
+        }
+    }
+
+    private fun load() {
         _uiState.update { it.copy(status = CalendarChooseStatus.Loading) }
         viewModelScope.launch {
             runCatchingSafe { getCalendars() }.fold(
@@ -49,7 +58,7 @@ class CalendarChooseViewModel(
         }
     }
 
-    fun onToggle(key: String) {
+    private fun toggle(key: String) {
         _uiState.update { state ->
             state.copy(
                 calendars = state.calendars.map { if (it.key == key) it.copy(picked = !it.picked) else it },
@@ -58,7 +67,7 @@ class CalendarChooseViewModel(
         }
     }
 
-    fun onDone() {
+    private fun done() {
         val state = _uiState.value
         if (state.saving) return
         if (state.calendars == kept) {

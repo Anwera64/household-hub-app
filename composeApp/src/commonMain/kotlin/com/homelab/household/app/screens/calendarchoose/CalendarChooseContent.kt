@@ -47,6 +47,7 @@ import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
 import com.homelab.household.domain.model.CalendarSource
+import com.homelab.household.presentation.calendarchoose.CalendarChooseAction
 import com.homelab.household.presentation.calendarchoose.CalendarChooseStatus
 import com.homelab.household.presentation.calendarchoose.CalendarChooseUiState
 import org.jetbrains.compose.resources.stringResource
@@ -62,10 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun CalendarChooseContent(
     state: CalendarChooseUiState,
-    onBack: () -> Unit,
-    onToggle: (key: String) -> Unit,
-    onDone: () -> Unit,
-    onRetry: () -> Unit,
+    onAction: (CalendarChooseAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -74,7 +72,12 @@ fun CalendarChooseContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.calendar_choose_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(CalendarChooseAction.Back) },
+                backDescription = stringResource(Res.string.calendar_choose_back),
+            )
+        },
         bottomBar = {
             Column(
                 modifier = Modifier
@@ -85,13 +88,13 @@ fun CalendarChooseContent(
                 if (state.status == CalendarChooseStatus.LoadFailed) {
                     PrimaryButton(
                         text = stringResource(Res.string.calendar_choose_try_again),
-                        onClick = onRetry,
+                        onClick = { onAction(CalendarChooseAction.Retry) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     PrimaryButton(
                         text = stringResource(Res.string.calendar_choose_done),
-                        onClick = onDone,
+                        onClick = { onAction(CalendarChooseAction.Done) },
                         modifier = Modifier.fillMaxWidth(),
                         busy = state.saving,
                         busyDescription = stringResource(Res.string.calendar_choose_saving),
@@ -143,7 +146,7 @@ fun CalendarChooseContent(
                         Group(title = stringResource(Res.string.calendar_choose_editable)) {
                             state.editable.forEachIndexed { index, calendar ->
                                 if (index > 0) HorizontalDivider(color = colors.outlineSoft)
-                                CalendarRow(calendar = calendar, onToggle = onToggle)
+                                CalendarRow(calendar = calendar, onAction = onAction)
                             }
                         }
                     }
@@ -154,7 +157,7 @@ fun CalendarChooseContent(
                         ) {
                             state.readOnly.forEachIndexed { index, calendar ->
                                 if (index > 0) HorizontalDivider(color = colors.outlineSoft)
-                                CalendarRow(calendar = calendar, onToggle = onToggle)
+                                CalendarRow(calendar = calendar, onAction = onAction)
                             }
                         }
                     }
@@ -203,7 +206,7 @@ private fun Group(
 @Composable
 private fun CalendarRow(
     calendar: CalendarSource,
-    onToggle: (key: String) -> Unit,
+    onAction: (CalendarChooseAction) -> Unit,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
@@ -234,7 +237,7 @@ private fun CalendarRow(
         }
         HearthSwitch(
             checked = calendar.picked,
-            onCheckedChange = { onToggle(calendar.key) },
+            onCheckedChange = { onAction(CalendarChooseAction.Toggle(calendar.key)) },
             contentDescription = calendar.name,
         )
     }
@@ -313,6 +316,6 @@ private fun CalendarChooseContentPreview(
     @PreviewParameter(CalendarChooseUiStateProvider::class) state: CalendarChooseUiState,
 ) {
     HearthTheme {
-        CalendarChooseContent(state = state, onBack = {}, onToggle = {}, onDone = {}, onRetry = {})
+        CalendarChooseContent(state = state, onAction = {})
     }
 }

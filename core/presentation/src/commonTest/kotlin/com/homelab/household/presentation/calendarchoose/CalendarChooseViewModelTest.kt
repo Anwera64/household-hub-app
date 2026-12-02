@@ -75,7 +75,7 @@ class CalendarChooseViewModelTest {
             advanceUntilIdle()
             everySuspend { getCalendars() } returns listOf(home)
 
-            viewModel.load()
+            viewModel.onAction(CalendarChooseAction.Retry)
             advanceUntilIdle()
 
             assertEquals(listOf(home), viewModel.uiState.value.calendars)
@@ -88,7 +88,7 @@ class CalendarChooseViewModelTest {
             val viewModel = opened()
             advanceUntilIdle()
 
-            viewModel.onToggle("c2")
+            viewModel.onAction(CalendarChooseAction.Toggle("c2"))
 
             assertEquals(false, viewModel.uiState.value.calendars.first { it.key == "c2" }.picked)
             verifySuspend(VerifyMode.not) { pickCalendars(any()) }
@@ -101,10 +101,10 @@ class CalendarChooseViewModelTest {
             everySuspend { pickCalendars(listOf("c1")) } returns listOf(home, work.copy(picked = false), holidays)
             val viewModel = opened()
             advanceUntilIdle()
-            viewModel.onToggle("c2")
+            viewModel.onAction(CalendarChooseAction.Toggle("c2"))
 
             viewModel.events.test {
-                viewModel.onDone()
+                viewModel.onAction(CalendarChooseAction.Done)
                 assertEquals(CalendarChooseEvent.Done, awaitItem())
             }
             verifySuspend { pickCalendars(listOf("c1")) }
@@ -118,7 +118,7 @@ class CalendarChooseViewModelTest {
             advanceUntilIdle()
 
             viewModel.events.test {
-                viewModel.onDone()
+                viewModel.onAction(CalendarChooseAction.Done)
                 assertEquals(CalendarChooseEvent.Done, awaitItem())
             }
             verifySuspend(VerifyMode.not) { pickCalendars(any()) }
@@ -131,12 +131,26 @@ class CalendarChooseViewModelTest {
             everySuspend { pickCalendars(any()) } throws ServerOfflineException()
             val viewModel = opened()
             advanceUntilIdle()
-            viewModel.onToggle("c3")
+            viewModel.onAction(CalendarChooseAction.Toggle("c3"))
 
-            viewModel.onDone()
+            viewModel.onAction(CalendarChooseAction.Done)
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value.saveFailed)
             assertEquals(true, viewModel.uiState.value.calendars.first { it.key == "c3" }.picked)
+        }
+
+    @Test
+    fun `GIVEN the list is open WHEN the member goes back THEN the list closes without saving`() =
+        runTest(testDispatcher) {
+            everySuspend { getCalendars() } returns listOf(home, work, holidays)
+            val viewModel = opened()
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(CalendarChooseAction.Back)
+                assertEquals(CalendarChooseEvent.Back, awaitItem())
+            }
+            verifySuspend(VerifyMode.not) { pickCalendars(any()) }
         }
 }

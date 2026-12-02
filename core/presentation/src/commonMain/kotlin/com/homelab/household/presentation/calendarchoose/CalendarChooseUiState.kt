@@ -32,7 +32,11 @@ data class CalendarChooseUiState(
     val pickedCount: Int get() = calendars.count { it.picked }
 }
 
-/** What happens once the member is done with the list. */
+/** The ways out of the list. The screen turns each into navigation. */
 sealed interface CalendarChooseEvent {
+    /** Back, with nothing saved. */
+    data object Back : CalendarChooseEvent
+
+    /** Done, with the switches saved, or nothing changed. */
     data object Done : CalendarChooseEvent
 }
