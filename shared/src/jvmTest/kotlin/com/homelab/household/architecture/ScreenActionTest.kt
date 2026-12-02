@@ -28,7 +28,6 @@ class ScreenActionTest {
     private val notMovedYet =
         setOf(
             "calendarconnect/GoogleCalendarSignInContent",
-            "invitecode/InviteCodeContent",
             "join/JoinContent",
             "launch/LaunchContent",
             "launch/OfflineContent",

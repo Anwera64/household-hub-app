@@ -35,15 +35,24 @@ class InviteCodeViewModel(
 
     private var countdown: Job? = null
 
+    fun onAction(action: InviteCodeAction) {
+        when (action) {
+            is InviteCodeAction.CodeChanged -> codeChanged(action.typed)
+            is InviteCodeAction.Paste -> codeChanged(action.clipboard)
+            InviteCodeAction.Continue -> continueWithCode()
+            InviteCodeAction.Back -> _events.trySend(InviteCodeEvent.Back)
+        }
+    }
+
     /** Whatever was typed or pasted, as the hub reads it. Nothing typed is refused, only ignored. */
-    fun onCodeChange(typed: String) {
+    private fun codeChanged(typed: String) {
         if (_uiState.value.status is InviteCodeStatus.Locked) return
         val code = typed.uppercase().filter { it in CODE_ALPHABET }.take(CODE_LENGTH)
         _uiState.update { it.copy(code = code, status = InviteCodeStatus.Idle) }
     }
 
     /** The primary button. It is never disabled, so tapping it early says what is missing. */
-    fun onContinue() {
+    private fun continueWithCode() {
         val state = _uiState.value
         when {
             state.status is InviteCodeStatus.Checking || state.status is InviteCodeStatus.Locked -> {

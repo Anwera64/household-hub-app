@@ -47,7 +47,7 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             val viewModel = viewModel()
 
-            viewModel.onCodeChange("k7m2qp9")
+            viewModel.onAction(InviteCodeAction.CodeChanged("k7m2qp9"))
 
             assertEquals("K7M2QP", viewModel.uiState.value.code)
         }
@@ -57,7 +57,7 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             val viewModel = viewModel()
 
-            viewModel.onCodeChange("k-7 m/2")
+            viewModel.onAction(InviteCodeAction.CodeChanged("k-7 m/2"))
 
             assertEquals("K7M2", viewModel.uiState.value.code)
         }
@@ -66,9 +66,9 @@ class InviteCodeViewModelTest {
     fun `GIVEN a code of only three characters WHEN continuing THEN the status says the code is incomplete`() =
         runTest(testDispatcher) {
             val viewModel = viewModel()
-            viewModel.onCodeChange("k7m")
+            viewModel.onAction(InviteCodeAction.CodeChanged("k7m"))
 
-            viewModel.onContinue()
+            viewModel.onAction(InviteCodeAction.Continue)
             advanceUntilIdle()
 
             assertEquals(InviteCodeStatus.Incomplete, viewModel.uiState.value.status)
@@ -79,10 +79,10 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             everySuspend { lookUpInvite(any()) } returns invite
             val viewModel = viewModel()
-            viewModel.onCodeChange("k7m2qp")
+            viewModel.onAction(InviteCodeAction.CodeChanged("k7m2qp"))
 
             viewModel.events.test {
-                viewModel.onContinue()
+                viewModel.onAction(InviteCodeAction.Continue)
                 advanceUntilIdle()
 
                 assertEquals(InviteCodeEvent.GoToJoin(invite, "K7M2QP"), awaitItem())
@@ -94,9 +94,9 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             everySuspend { lookUpInvite(any()) } throws InviteInvalidException()
             val viewModel = viewModel()
-            viewModel.onCodeChange("zzzzzz")
+            viewModel.onAction(InviteCodeAction.CodeChanged("zzzzzz"))
 
-            viewModel.onContinue()
+            viewModel.onAction(InviteCodeAction.Continue)
             advanceUntilIdle()
 
             assertEquals(InviteCodeStatus.Invalid, viewModel.uiState.value.status)
@@ -107,8 +107,8 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             everySuspend { lookUpInvite(any()) } throws CodeGuessesLockedException(retryAfterSeconds = 30)
             val viewModel = viewModel()
-            viewModel.onCodeChange("zzzzzz")
-            viewModel.onContinue()
+            viewModel.onAction(InviteCodeAction.CodeChanged("zzzzzz"))
+            viewModel.onAction(InviteCodeAction.Continue)
             advanceTimeBy(1)
             assertEquals(InviteCodeStatus.Locked(secondsLeft = 30), viewModel.uiState.value.status)
             advanceTimeBy(10_000)
@@ -120,10 +120,10 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             everySuspend { lookUpInvite(any()) } throws CodeGuessesLockedException(retryAfterSeconds = 30)
             val viewModel = viewModel()
-            viewModel.onCodeChange("zzzzzz")
-            viewModel.onContinue()
+            viewModel.onAction(InviteCodeAction.CodeChanged("zzzzzz"))
+            viewModel.onAction(InviteCodeAction.Continue)
             advanceTimeBy(1)
-            viewModel.onCodeChange("k7m2qp")
+            viewModel.onAction(InviteCodeAction.CodeChanged("k7m2qp"))
             assertEquals("ZZZZZZ", viewModel.uiState.value.code)
         }
 
@@ -132,9 +132,9 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             everySuspend { lookUpInvite(any()) } throws ServerOfflineException()
             val viewModel = viewModel()
-            viewModel.onCodeChange("k7m2qp")
+            viewModel.onAction(InviteCodeAction.CodeChanged("k7m2qp"))
 
-            viewModel.onContinue()
+            viewModel.onAction(InviteCodeAction.Continue)
             advanceUntilIdle()
 
             assertEquals(InviteCodeStatus.Unreachable, viewModel.uiState.value.status)
@@ -145,11 +145,33 @@ class InviteCodeViewModelTest {
         runTest(testDispatcher) {
             everySuspend { lookUpInvite(any()) } throws IllegalStateException("boom")
             val viewModel = viewModel()
-            viewModel.onCodeChange("k7m2qp")
+            viewModel.onAction(InviteCodeAction.CodeChanged("k7m2qp"))
 
-            viewModel.onContinue()
+            viewModel.onAction(InviteCodeAction.Continue)
             advanceUntilIdle()
 
             assertEquals(InviteCodeStatus.Failed, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN an empty code field WHEN pasting a code from chat THEN it is read like a typed one`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.onAction(InviteCodeAction.Paste(" k7m-2qp\n"))
+
+            assertEquals("K7M2QP", viewModel.uiState.value.code)
+        }
+
+    @Test
+    fun `GIVEN the invite code screen WHEN tapping back THEN the screen is left`() =
+        runTest(testDispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.events.test {
+                viewModel.onAction(InviteCodeAction.Back)
+
+                assertEquals(InviteCodeEvent.Back, awaitItem())
+            }
         }
 }
