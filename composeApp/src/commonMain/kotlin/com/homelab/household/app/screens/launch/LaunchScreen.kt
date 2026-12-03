@@ -47,35 +47,43 @@ fun LaunchScreen(
         onDispose { gate.coversAllowed(true) }
     }
 
-    val localNetworkOff = (state.status as? HubStatus.Unavailable)?.reason == HubFailure.LocalNetworkOff
     // Back from Settings: ask again now rather than at the end of the countdown.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (localNetworkOff) viewModel.checkHub() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
 
     ObserveEvents(viewModel.events) { event ->
         when (event) {
-            LaunchEvent.GoToSignIn -> onSignIn()
-            LaunchEvent.GoToFirstRun -> onFirstRun()
+            LaunchEvent.GoToSignIn -> {
+                onSignIn()
+            }
+
+            LaunchEvent.GoToFirstRun -> {
+                onFirstRun()
+            }
+
+            LaunchEvent.OpenTailscale -> {
+                externalApps.openTailscale()
+            }
+
+            LaunchEvent.OpenSettings -> {
+                localNetwork.openSettings()
+            }
+
+            LaunchEvent.AskForLocalNetwork -> {
+                scope.launch {
+                    val granted = localNetwork.ask()
+                    gate.onSystemPromptAnswered(granted)
+                    viewModel.localNetworkAnswered(granted)
+                }
+            }
         }
     }
 
+    val localNetworkOff = (state.status as? HubStatus.Unavailable)?.reason == HubFailure.LocalNetworkOff
     val canAskAgain = remember(localNetworkOff) { localNetworkOff && localNetwork.canAskAgain() }
     LaunchContent(
         state = state,
-        onRetry = viewModel::checkHub,
-        onOpenTailscale = externalApps::openTailscale,
-        localNetworkFix =
-            LocalNetworkFix(
-                platform = localNetwork.platform,
-                canAskAgain = canAskAgain,
-                onOpenSettings = localNetwork::openSettings,
-                onTurnOn = {
-                    scope.launch {
-                        val granted = localNetwork.ask()
-                        gate.onSystemPromptAnswered(granted)
-                        if (granted) viewModel.checkHub()
-                    }
-                },
-            ),
+        onAction = viewModel::onAction,
+        localNetworkFix = LocalNetworkFix(platform = localNetwork.platform, canAskAgain = canAskAgain),
         modifier = modifier,
     )
 }
