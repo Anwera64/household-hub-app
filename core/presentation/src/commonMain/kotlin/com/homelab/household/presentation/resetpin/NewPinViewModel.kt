@@ -32,16 +32,23 @@ class NewPinViewModel(
 
     private var countdown: Job? = null
 
-    fun onPinChange(pin: String) {
+    fun onAction(action: NewPinAction) {
+        when (action) {
+            is NewPinAction.PinChanged -> pinChanged(action.pin)
+            is NewPinAction.AgainChanged -> againChanged(action.again)
+            NewPinAction.SetPin -> setPin()
+        }
+    }
+
+    private fun pinChanged(pin: String) {
         _uiState.update { it.copy(pin = digits(pin), pinError = null, againMismatch = false) }
     }
 
-    fun onAgainChange(again: String) {
+    private fun againChanged(again: String) {
         _uiState.update { it.copy(again = digits(again), againMismatch = false) }
     }
 
-    /** The primary button. It is never disabled, so tapping it early says what is missing. */
-    fun setPin() {
+    private fun setPin() {
         val state = _uiState.value
         when (state.status) {
             is NewPinStatus.Setting, is NewPinStatus.Locked -> return

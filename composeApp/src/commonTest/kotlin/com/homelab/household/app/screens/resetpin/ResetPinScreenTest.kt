@@ -1,11 +1,15 @@
 package com.homelab.household.app.screens.resetpin
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeJoinHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
+import com.homelab.household.presentation.resetpin.NewPinAction
 import com.homelab.household.presentation.resetpin.NewPinStatus
 import com.homelab.household.presentation.resetpin.NewPinUiState
 import com.homelab.household.presentation.resetpin.ResetCodeAction
@@ -124,6 +128,44 @@ class ResetPinScreenTest {
         }
     }
 
+    @Test
+    fun `GIVEN the new PIN screen WHEN the PIN is typed twice and set is tapped THEN each goes to the screen as its own action`() =
+        runComposeUiTest {
+            val actions = mutableListOf<NewPinAction>()
+            var state by mutableStateOf(NewPinUiState())
+            setContent {
+                StillTheme {
+                    NewPinContent(
+                        state = state,
+                        onAction = { action ->
+                            actions += action
+                            state =
+                                when (action) {
+                                    is NewPinAction.PinChanged -> state.copy(pin = action.pin)
+                                    is NewPinAction.AgainChanged -> state.copy(again = action.again)
+                                    NewPinAction.SetPin -> state
+                                }
+                        },
+                    )
+                }
+            }
+
+            onResetPin {
+                typesTheNewPin("864209")
+                typesTheNewPinAgain("864209")
+                tapsSetThePin()
+            }
+
+            assertEquals(
+                listOf(
+                    NewPinAction.PinChanged("864209"),
+                    NewPinAction.AgainChanged("864209"),
+                    NewPinAction.SetPin,
+                ),
+                actions,
+            )
+        }
+
     /**
      * The end of a PIN recovery: the code has been accepted and the new PIN is going to the hub.
      * Nothing is dimmed, and the button says which PIN is being set.
@@ -135,9 +177,7 @@ class ResetPinScreenTest {
                 StillTheme {
                     NewPinContent(
                         state = NewPinUiState(pin = "864209", again = "864209", status = NewPinStatus.Setting),
-                        onPinChange = {},
-                        onAgainChange = {},
-                        onSetPin = {},
+                        onAction = {},
                     )
                 }
             }
@@ -163,7 +203,7 @@ class ResetPinScreenTest {
             runComposeUiTest {
                 setContent {
                     StillTheme {
-                        NewPinContent(state = state, onPinChange = {}, onAgainChange = {}, onSetPin = {})
+                        NewPinContent(state = state, onAction = {})
                     }
                 }
 

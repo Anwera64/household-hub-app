@@ -80,13 +80,33 @@ class ResetPinViewModelsTest {
         }
 
     @Test
+    fun `GIVEN the new pin screen WHEN a new pin is typed THEN the pin field keeps it`() =
+        runTest(testDispatcher) {
+            val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
+
+            viewModel.onAction(NewPinAction.PinChanged("864209"))
+
+            assertEquals("864209", viewModel.uiState.value.pin)
+        }
+
+    @Test
+    fun `GIVEN the new pin screen WHEN the new pin is typed again THEN the second field keeps it`() =
+        runTest(testDispatcher) {
+            val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
+
+            viewModel.onAction(NewPinAction.AgainChanged("864209"))
+
+            assertEquals("864209", viewModel.uiState.value.again)
+        }
+
+    @Test
     fun `GIVEN two different new pins WHEN setting the pin THEN the mismatch shows under the second field`() =
         runTest(testDispatcher) {
             val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
-            viewModel.onPinChange("864209")
-            viewModel.onAgainChange("864200")
+            viewModel.onAction(NewPinAction.PinChanged("864209"))
+            viewModel.onAction(NewPinAction.AgainChanged("864200"))
 
-            viewModel.setPin()
+            viewModel.onAction(NewPinAction.SetPin)
             advanceUntilIdle()
 
             assertEquals(true, viewModel.uiState.value.againMismatch)
@@ -96,10 +116,10 @@ class ResetPinViewModelsTest {
     fun `GIVEN a new pin that is not six digits WHEN setting the pin THEN the pin field says so`() =
         runTest(testDispatcher) {
             val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
-            viewModel.onPinChange("864")
-            viewModel.onAgainChange("864")
+            viewModel.onAction(NewPinAction.PinChanged("864"))
+            viewModel.onAction(NewPinAction.AgainChanged("864"))
 
-            viewModel.setPin()
+            viewModel.onAction(NewPinAction.SetPin)
             advanceUntilIdle()
 
             assertEquals(PinError.NotSixDigits, viewModel.uiState.value.pinError)
@@ -110,11 +130,11 @@ class ResetPinViewModelsTest {
         runTest(testDispatcher) {
             everySuspend { redeemPinReset(any(), any()) } returns emma
             val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
-            viewModel.onPinChange("864209")
-            viewModel.onAgainChange("864209")
+            viewModel.onAction(NewPinAction.PinChanged("864209"))
+            viewModel.onAction(NewPinAction.AgainChanged("864209"))
 
             viewModel.events.test {
-                viewModel.setPin()
+                viewModel.onAction(NewPinAction.SetPin)
                 advanceUntilIdle()
 
                 assertEquals(NewPinEvent.SignedIn, awaitItem())
@@ -127,10 +147,10 @@ class ResetPinViewModelsTest {
         runTest(testDispatcher) {
             everySuspend { redeemPinReset(any(), any()) } throws InviteInvalidException()
             val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
-            viewModel.onPinChange("864209")
-            viewModel.onAgainChange("864209")
+            viewModel.onAction(NewPinAction.PinChanged("864209"))
+            viewModel.onAction(NewPinAction.AgainChanged("864209"))
 
-            viewModel.setPin()
+            viewModel.onAction(NewPinAction.SetPin)
             advanceUntilIdle()
 
             assertEquals(NewPinStatus.Invalid, viewModel.uiState.value.status)
@@ -141,10 +161,10 @@ class ResetPinViewModelsTest {
         runTest(testDispatcher) {
             everySuspend { redeemPinReset(any(), any()) } throws CodeGuessesLockedException(retryAfterSeconds = 30)
             val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
-            viewModel.onPinChange("864209")
-            viewModel.onAgainChange("864209")
+            viewModel.onAction(NewPinAction.PinChanged("864209"))
+            viewModel.onAction(NewPinAction.AgainChanged("864209"))
 
-            viewModel.setPin()
+            viewModel.onAction(NewPinAction.SetPin)
             advanceTimeBy(1)
 
             assertEquals(NewPinStatus.Locked(secondsLeft = 30), viewModel.uiState.value.status)
@@ -155,10 +175,10 @@ class ResetPinViewModelsTest {
         runTest(testDispatcher) {
             everySuspend { redeemPinReset(any(), any()) } throws ServerOfflineException()
             val viewModel = NewPinViewModel("P4XN7T", redeemPinReset)
-            viewModel.onPinChange("864209")
-            viewModel.onAgainChange("864209")
+            viewModel.onAction(NewPinAction.PinChanged("864209"))
+            viewModel.onAction(NewPinAction.AgainChanged("864209"))
 
-            viewModel.setPin()
+            viewModel.onAction(NewPinAction.SetPin)
             advanceUntilIdle()
 
             assertEquals(NewPinStatus.Unreachable, viewModel.uiState.value.status)

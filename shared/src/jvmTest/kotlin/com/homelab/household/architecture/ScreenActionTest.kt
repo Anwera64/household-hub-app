@@ -31,7 +31,6 @@ class ScreenActionTest {
             "launch/OfflineContent",
             "pinforgot/PinForgotContent",
             "placeholder/HomePlaceholderContent",
-            "resetpin/NewPinContent",
         )
 
     private data class Content(
