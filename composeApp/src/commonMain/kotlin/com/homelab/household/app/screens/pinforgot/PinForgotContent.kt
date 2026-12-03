@@ -39,6 +39,7 @@ import com.homelab.household.app.resources.forgot_title
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
+import com.homelab.household.presentation.pinforgot.PinForgotAction
 import com.homelab.household.presentation.pinforgot.PinForgotStatus
 import com.homelab.household.presentation.pinforgot.PinForgotUiState
 import org.jetbrains.compose.resources.stringResource
@@ -52,8 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PinForgotContent(
     state: PinForgotUiState,
-    onHaveCode: () -> Unit,
-    onBack: () -> Unit,
+    onAction: (PinForgotAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
@@ -62,7 +62,12 @@ fun PinForgotContent(
 
     HearthScaffold(
         modifier = modifier,
-        header = { HearthTopBar(onBack = onBack, backDescription = stringResource(Res.string.forgot_back)) },
+        header = {
+            HearthTopBar(
+                onBack = { onAction(PinForgotAction.Back) },
+                backDescription = stringResource(Res.string.forgot_back),
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -111,7 +116,7 @@ fun PinForgotContent(
                 }
                 PrimaryButton(
                     text = stringResource(Res.string.forgot_have_code),
-                    onClick = onHaveCode,
+                    onClick = { onAction(PinForgotAction.HaveCode) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -199,6 +204,6 @@ private fun PinForgotContentPreview(
     @PreviewParameter(PinForgotUiStateProvider::class) state: PinForgotUiState,
 ) {
     HearthTheme {
-        PinForgotContent(state = state, onHaveCode = {}, onBack = {})
+        PinForgotContent(state = state, onAction = {})
     }
 }
