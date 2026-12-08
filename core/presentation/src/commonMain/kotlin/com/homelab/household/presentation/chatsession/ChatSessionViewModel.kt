@@ -276,7 +276,7 @@ class ChatSessionViewModel(
 
     private fun startNewChat() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, problem = null) }
             // A list that cannot be had is not a chat that cannot start: the Coordinator is fetched
             // on its own, and the picker says what went missing.
             val listed = runCatchingSafe { listAgentsUseCase() }.getOrNull()
@@ -416,7 +416,7 @@ class ChatSessionViewModel(
 
     /** Reads the chat from the hub onto the screen. False when it could not be read: the error says why. */
     private suspend fun readSession(sessionId: String): Boolean {
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, problem = null) }
         try {
             val (session, messages) = getSessionUseCase(sessionId)
             // The agent is chrome, not the conversation: failing to name it must not stop the
@@ -463,6 +463,7 @@ class ChatSessionViewModel(
                     it.copy(
                         isLoading = false,
                         errorMessage = e.message ?: "Failed to load session",
+                        problem = ChatProblem.Reload(unreachable = e is ServerOfflineException),
                     )
                 }
             }
@@ -529,7 +530,11 @@ class ChatSessionViewModel(
                     send(content)
                 } catch (e: Throwable) {
                     _uiState.update {
-                        it.copy(isStartingChat = false, errorMessage = e.message ?: "Failed to start a chat")
+                        it.copy(
+                            isStartingChat = false,
+                            errorMessage = e.message ?: "Failed to start a chat",
+                            problem = ChatProblem.StartChat(unreachable = e is ServerOfflineException),
+                        )
                     }
                 }
             }
@@ -740,6 +745,12 @@ class ChatSessionViewModel(
                                 streamingMessage = null,
                                 turnState = if (tryingAgain) TurnState.Failed else TurnState.Idle,
                                 failureReason = if (tryingAgain) reasonBeforeTryAgain else state.failureReason,
+                                problem =
+                                    if (tryingAgain) {
+                                        ChatProblem.RetryAnswer(unreachable = e is ServerOfflineException)
+                                    } else {
+                                        state.problem
+                                    },
                                 messages =
                                     state.messages.map { msg ->
                                         if (msg.id == userMessageId) msg.copy(status = failedStatus) else msg
@@ -976,7 +987,14 @@ class ChatSessionViewModel(
         viewModelScope.launch {
             runCatchingSafe { setToolApprovalUseCase(made.tool, made.action, automatic = false) }
                 .onSuccess { _uiState.update { it.copy(madeAutomatic = null) } }
-                .onFailure { e -> _uiState.update { it.copy(errorMessage = e.message ?: "Couldn’t undo") } }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = e.message ?: "Couldn’t undo",
+                            problem = ChatProblem.UndoAutomatic(unreachable = e is ServerOfflineException),
+                        )
+                    }
+                }
         }
     }
 
@@ -1081,7 +1099,12 @@ class ChatSessionViewModel(
                     )
                 }
             } catch (e: Throwable) {
-                _uiState.update { it.copy(errorMessage = e.message ?: "Failed to toggle secret mode") }
+                _uiState.update {
+                    it.copy(
+                        errorMessage = e.message ?: "Failed to toggle secret mode",
+                        problem = ChatProblem.ToggleSecret(unreachable = e is ServerOfflineException),
+                    )
+                }
             }
         }
     }
@@ -1198,6 +1221,7 @@ private fun ChatSessionUiState.startingTurn() =
         turnState = TurnState.Streaming,
         failureReason = null,
         errorMessage = null,
+        problem = null,
         secretOffer = null,
         isThinking = false,
         isWakingUp = false,
