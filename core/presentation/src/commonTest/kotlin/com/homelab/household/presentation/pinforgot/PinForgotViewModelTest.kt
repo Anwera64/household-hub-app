@@ -1,5 +1,6 @@
 package com.homelab.household.presentation.pinforgot
 
+import app.cash.turbine.test
 import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.Member
 import com.homelab.household.domain.usecase.ListMembersUseCase
@@ -77,5 +78,33 @@ class PinForgotViewModelTest {
             advanceUntilIdle()
 
             assertEquals(PinForgotStatus.Ready, viewModel.uiState.value.status)
+        }
+
+    @Test
+    fun `GIVEN the forgotten PIN screen WHEN I have a reset code THEN it goes on to the code`() =
+        runTest(testDispatcher) {
+            everySuspend { listMembers() } returns listOf(emma, liam)
+            val viewModel = PinForgotViewModel(emma, listMembers)
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(PinForgotAction.HaveCode)
+
+                assertEquals(PinForgotEvent.HaveCode, awaitItem())
+            }
+        }
+
+    @Test
+    fun `GIVEN the forgotten PIN screen WHEN going back THEN it leaves`() =
+        runTest(testDispatcher) {
+            everySuspend { listMembers() } returns listOf(emma, liam)
+            val viewModel = PinForgotViewModel(emma, listMembers)
+            advanceUntilIdle()
+
+            viewModel.events.test {
+                viewModel.onAction(PinForgotAction.Back)
+
+                assertEquals(PinForgotEvent.Back, awaitItem())
+            }
         }
 }

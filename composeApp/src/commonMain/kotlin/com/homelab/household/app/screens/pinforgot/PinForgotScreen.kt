@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.homelab.household.app.util.ObserveEvents
 import com.homelab.household.domain.model.Member
+import com.homelab.household.presentation.pinforgot.PinForgotEvent
 import com.homelab.household.presentation.pinforgot.PinForgotViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -20,5 +22,12 @@ fun PinForgotScreen(
     val viewModel: PinForgotViewModel = koinViewModel(parameters = { parametersOf(member) })
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    PinForgotContent(state = state, onHaveCode = onHaveCode, onBack = onBack, modifier = modifier)
+    ObserveEvents(viewModel.events) { event ->
+        when (event) {
+            PinForgotEvent.HaveCode -> onHaveCode()
+            PinForgotEvent.Back -> onBack()
+        }
+    }
+
+    PinForgotContent(state = state, onAction = viewModel::onAction, modifier = modifier)
 }

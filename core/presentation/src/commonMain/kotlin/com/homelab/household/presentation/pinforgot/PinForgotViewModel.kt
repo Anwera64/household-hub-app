@@ -6,9 +6,12 @@ import com.homelab.household.domain.exception.ServerOfflineException
 import com.homelab.household.domain.model.Member
 import com.homelab.household.domain.usecase.ListMembersUseCase
 import com.homelab.household.domain.util.runCatchingSafe
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -19,8 +22,20 @@ class PinForgotViewModel(
     private val _uiState = MutableStateFlow(PinForgotUiState(member = member))
     val uiState: StateFlow<PinForgotUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<PinForgotEvent>(Channel.BUFFERED)
+
+    /** The ways out of the screen, once. */
+    val events: Flow<PinForgotEvent> = _events.receiveAsFlow()
+
     init {
         load()
+    }
+
+    fun onAction(action: PinForgotAction) {
+        when (action) {
+            PinForgotAction.HaveCode -> _events.trySend(PinForgotEvent.HaveCode)
+            PinForgotAction.Back -> _events.trySend(PinForgotEvent.Back)
+        }
     }
 
     /** Also the "Try again" when the hub didn't answer. */
