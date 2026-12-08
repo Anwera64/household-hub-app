@@ -18,6 +18,7 @@ import com.homelab.household.domain.model.MessageStatus
 import com.homelab.household.domain.model.ProposalDetails
 import com.homelab.household.domain.model.ProposalStatus
 import com.homelab.household.domain.model.ToolSummary
+import com.homelab.household.domain.model.TurnFailureReason
 import com.homelab.household.domain.model.alwaysAsks
 import com.homelab.household.domain.model.withEdit
 import com.homelab.household.domain.usecase.AsksBeforeSecretOffUseCase
@@ -231,6 +232,9 @@ class ChatSessionViewModel(
 
     /** The question the followed turn answers, so a resumed turn still marks it sent. */
     private var followingUserMessageId: String? = null
+
+    /** Why the answer had failed before Try again, put back if Try again can't reach the hub. */
+    private var reasonBeforeTryAgain: TurnFailureReason? = null
 
     private var opened = false
 
@@ -656,6 +660,9 @@ class ChatSessionViewModel(
         val currentSession = _uiState.value.session ?: return
         if (_uiState.value.turnState != TurnState.Failed) return
 
+        // A Try again that can't get through leaves the answer as it was: still failed, for the
+        // same reason, which is still true.
+        reasonBeforeTryAgain = _uiState.value.failureReason
         _uiState.update { it.startingTurn() }
 
         follow(
@@ -725,11 +732,14 @@ class ChatSessionViewModel(
                             } else {
                                 MessageStatus.FAILED_ERROR
                             }
+                        // The bubble's "Not sent · Retry" says a question didn't go. A Try again that
+                        // didn't go leaves the failed answer, and its Try again, where they were.
+                        val tryingAgain = userMessageId == null
                         _uiState.update { state ->
                             state.copy(
                                 streamingMessage = null,
-                                turnState = TurnState.Idle,
-                                errorMessage = e.message ?: "Streaming failed",
+                                turnState = if (tryingAgain) TurnState.Failed else TurnState.Idle,
+                                failureReason = if (tryingAgain) reasonBeforeTryAgain else state.failureReason,
                                 messages =
                                     state.messages.map { msg ->
                                         if (msg.id == userMessageId) msg.copy(status = failedStatus) else msg

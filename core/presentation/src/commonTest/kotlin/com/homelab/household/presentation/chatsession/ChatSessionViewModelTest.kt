@@ -1656,7 +1656,7 @@ class ChatSessionViewModelTest {
         }
 
     @Test
-    fun `GIVEN an offline hub WHEN a message is sent THEN the question is marked failed offline and the error message shows`() =
+    fun `GIVEN an offline hub WHEN a message is sent THEN the question is marked failed offline and nothing shows under the composer`() =
         runTest(testDispatcher) {
             val session = ConversationSession(id = "s-1", userId = "u-1")
             everySuspend { getSessionUseCase("s-1") } returns Pair(session, emptyList())
@@ -1675,11 +1675,11 @@ class ChatSessionViewModelTest {
             val userMessage = state.messages.firstOrNull { it.role == MessageRole.USER }
             assertNotNull(userMessage)
             assertEquals(MessageStatus.FAILED_OFFLINE, userMessage?.status)
-            assertEquals("Network unavailable", state.errorMessage)
+            assertNull(state.errorMessage)
         }
 
     @Test
-    fun `GIVEN a hub that fails unexpectedly WHEN a message is sent THEN the question is marked failed with an error and the error message shows`() =
+    fun `GIVEN a hub that fails unexpectedly WHEN a message is sent THEN the question is marked failed with an error and nothing shows under the composer`() =
         runTest(testDispatcher) {
             val session = ConversationSession(id = "s-1", userId = "u-1")
             everySuspend { getSessionUseCase("s-1") } returns Pair(session, emptyList())
@@ -1698,7 +1698,7 @@ class ChatSessionViewModelTest {
             val userMessage = state.messages.firstOrNull { it.role == MessageRole.USER }
             assertNotNull(userMessage)
             assertEquals(MessageStatus.FAILED_ERROR, userMessage?.status)
-            assertEquals("Internal error", state.errorMessage)
+            assertNull(state.errorMessage)
         }
 
     // ---- which end the turn reached ----------------------------------------
@@ -2588,6 +2588,25 @@ class ChatSessionViewModelTest {
             advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.failureReason)
+        }
+
+    @Test
+    fun `GIVEN a failed answer WHEN Try again can't reach the hub THEN the answer still shows as failed with its reason`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            every { streamChatTurnUseCase("s-1", any(), any()) } returns
+                flowOf(ChatStreamEvent.TurnFailed(TurnFailureReason.AgentUnavailable))
+            viewModel.onAction(ChatSessionAction.Send("What's left before Friday?"))
+            advanceUntilIdle()
+            every { regenerateAnswerUseCase("s-1", any()) } returns
+                flow { throw ServerOfflineException("Network unavailable") }
+
+            viewModel.onAction(ChatSessionAction.TryAgain)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(TurnState.Failed, state.turnState)
+            assertEquals(TurnFailureReason.AgentUnavailable, state.failureReason)
         }
 
     @Test
