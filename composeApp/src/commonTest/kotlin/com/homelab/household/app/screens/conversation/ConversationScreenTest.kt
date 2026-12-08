@@ -5,6 +5,17 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import com.homelab.household.app.resources.Res
+import com.homelab.household.app.resources.conversation_reload_failed
+import com.homelab.household.app.resources.conversation_reload_unreachable
+import com.homelab.household.app.resources.conversation_retry_answer_failed
+import com.homelab.household.app.resources.conversation_retry_answer_unreachable
+import com.homelab.household.app.resources.conversation_secret_failed
+import com.homelab.household.app.resources.conversation_secret_unreachable
+import com.homelab.household.app.resources.conversation_start_failed
+import com.homelab.household.app.resources.conversation_start_unreachable
+import com.homelab.household.app.resources.conversation_undo_automatic_failed
+import com.homelab.household.app.resources.conversation_undo_automatic_unreachable
 import com.homelab.household.domain.model.AnswerPart
 import com.homelab.household.domain.model.ChatMessage
 import com.homelab.household.domain.model.ConversationSession
@@ -19,10 +30,12 @@ import com.homelab.household.domain.model.RepeatEvery
 import com.homelab.household.domain.model.ToolAction
 import com.homelab.household.domain.model.ToolFailureReason
 import com.homelab.household.domain.model.ToolSummary
+import com.homelab.household.presentation.chatsession.ChatProblem
 import com.homelab.household.presentation.chatsession.ChatSessionAction
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import com.homelab.household.presentation.chatsession.SecretOffer
 import com.homelab.household.presentation.chatsession.SecretPart
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -347,20 +360,116 @@ class ConversationScreenTest {
         }
 
     @Test
-    fun `GIVEN a send that failed with text in the composer WHEN the conversation is shown THEN the error shows and the composer keeps the text`() =
+    fun `GIVEN a new chat that couldn't start because the hub is unreachable WHEN it is shown THEN it says so and the composer keeps the text`() =
         runComposeUiTest {
             conversationScreen(
-                stateNamed("A finished exchange").copy(
+                stateNamed("New chat").copy(
                     composerText = "Hi",
-                    errorMessage = "Can't reach your hub",
+                    problem = ChatProblem.StartChat(unreachable = true),
                 ),
             )
 
             onConversation {
                 // Silence here is what made a failed send look like nothing happening at all.
-                seesError("Can't reach your hub")
+                seesError(getString(Res.string.conversation_start_unreachable))
                 seesComposerHolding("Hi")
             }
+        }
+
+    @Test
+    fun `GIVEN a new chat that the hub refused to start WHEN it is shown THEN it says the chat didn't start and the composer keeps the text`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("New chat").copy(
+                    composerText = "Hi",
+                    problem = ChatProblem.StartChat(unreachable = false),
+                ),
+            )
+
+            onConversation {
+                seesError(getString(Res.string.conversation_start_failed))
+                seesComposerHolding("Hi")
+            }
+        }
+
+    @Test
+    fun `GIVEN Try again can't reach the hub WHEN the conversation is shown THEN it says the answer wasn't asked for again`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.RetryAnswer(unreachable = true)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_retry_answer_unreachable)) }
+        }
+
+    @Test
+    fun `GIVEN Try again fails at the hub WHEN the conversation is shown THEN it says the answer wasn't asked for again`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.RetryAnswer(unreachable = false)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_retry_answer_failed)) }
+        }
+
+    @Test
+    fun `GIVEN Undo on an automatic write can't reach the hub WHEN the conversation is shown THEN it says it couldn't undo`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.UndoAutomatic(unreachable = true)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_undo_automatic_unreachable)) }
+        }
+
+    @Test
+    fun `GIVEN Undo on an automatic write fails at the hub WHEN the conversation is shown THEN it says it couldn't undo`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.UndoAutomatic(unreachable = false)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_undo_automatic_failed)) }
+        }
+
+    @Test
+    fun `GIVEN Secret Mode can't reach the hub WHEN the conversation is shown THEN it says Secret Mode didn't change`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.ToggleSecret(unreachable = true)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_secret_unreachable)) }
+        }
+
+    @Test
+    fun `GIVEN Secret Mode fails at the hub WHEN the conversation is shown THEN it says Secret Mode didn't change`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.ToggleSecret(unreachable = false)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_secret_failed)) }
+        }
+
+    @Test
+    fun `GIVEN a refresh can't reach the hub WHEN the conversation is shown THEN it says the chat didn't refresh`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.Reload(unreachable = true)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_reload_unreachable)) }
+        }
+
+    @Test
+    fun `GIVEN a refresh fails at the hub WHEN the conversation is shown THEN it says the chat didn't refresh`() =
+        runComposeUiTest {
+            conversationScreen(
+                stateNamed("A finished exchange").copy(problem = ChatProblem.Reload(unreachable = false)),
+            )
+
+            onConversation { seesError(getString(Res.string.conversation_reload_failed)) }
         }
 
     /**

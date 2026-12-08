@@ -184,7 +184,7 @@ class ChatSessionViewModelTest {
             assertEquals("s-1", state.session?.id)
             assertEquals(2, state.messages.size)
             assertEquals(false, state.isLoading)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
         }
 
     @Test
@@ -545,7 +545,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertEquals("Also lunch?", state.composerText)
             assertTrue(state.holdingForCard)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
             assertEquals(TurnState.AwaitingApproval, state.turnState)
             assertEquals(listOf("m-1", "m-2"), state.messages.map { it.id })
         }
@@ -635,7 +635,7 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertTrue(state.isLocked)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
         }
 
     @Test
@@ -722,6 +722,23 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertTrue(state.session?.isSecret == true)
             assertEquals(listOf(SecretPart(from = 1)), state.secretParts)
+        }
+
+    @Test
+    fun `GIVEN an unreachable hub WHEN Secret Mode is turned on THEN it says Secret Mode didn't change`() =
+        runTest(testDispatcher) {
+            val ordinary = ConversationSession(id = "s-1", userId = "u-1")
+            everySuspend { getSessionUseCase("s-1") } returns Pair(ordinary, listOf(question))
+            everySuspend { toggleSecretModeUseCase("s-1", true) } throws ServerOfflineException("offline")
+            viewModel.loadSession("s-1")
+            advanceUntilIdle()
+
+            viewModel.onAction(ChatSessionAction.TurnOnSecret)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(ChatProblem.ToggleSecret(unreachable = true), state.problem)
+            assertFalse(state.isSecret)
         }
 
     // ---- the privacy offer (slice 6, P4) ---------------------------------------
@@ -869,7 +886,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertTrue(state.isLocked)
             assertFalse(state.isLoading)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
             assertEquals(emptyList(), state.messages)
         }
 
@@ -905,7 +922,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertFalse(state.isLocked)
             assertTrue(state.askingForPinToSend)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
             assertEquals("Also lunch?", state.composerText)
             assertEquals(TurnState.Idle, state.turnState)
             assertEquals(listOf("m-1"), state.messages.map { it.id })
@@ -949,7 +966,7 @@ class ChatSessionViewModelTest {
         }
 
     @Test
-    fun `GIVEN a send refused as locked WHEN the PIN opens secret chats but the chat cannot be read THEN nothing is sent and the words stay with the error`() =
+    fun `GIVEN a send refused as locked WHEN the PIN opens secret chats but the chat cannot be read THEN nothing is sent and the words stay and it says the chat didn't refresh`() =
         runTest(testDispatcher) {
             refusedAsLocked()
             everySuspend { getSessionUseCase("s-1") } throws ServerOfflineException()
@@ -959,7 +976,7 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals("Also lunch?", state.composerText)
-            assertNotNull(state.errorMessage)
+            assertEquals(ChatProblem.Reload(unreachable = true), state.problem)
             verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", "Also lunch?", any()) }
         }
 
@@ -1397,6 +1414,22 @@ class ChatSessionViewModelTest {
         }
 
     @Test
+    fun `GIVEN an unreachable hub WHEN Undo is tapped on an automatic write THEN it says it couldn't undo`() =
+        runTest(testDispatcher) {
+            openPaused(dinner)
+            approvedTurn("c1")
+            settingsSave()
+            viewModel.onAction(ChatSessionAction.ApproveAutomatically("c1"))
+            advanceUntilIdle()
+            everySuspend { setToolApprovalUseCase(any(), any(), any()) } throws ServerOfflineException("offline")
+
+            viewModel.onAction(ChatSessionAction.UndoAutomatic)
+            advanceUntilIdle()
+
+            assertEquals(ChatProblem.UndoAutomatic(unreachable = true), viewModel.uiState.value.problem)
+        }
+
+    @Test
     fun `GIVEN the setting can't be saved WHEN the ticked card is approved THEN the write is still approved`() =
         runTest(testDispatcher) {
             openPaused(dinner)
@@ -1477,7 +1510,6 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals(LoadFailure.Unreachable, state.loadFailure)
-            assertNull(state.errorMessage)
             assertEquals(false, state.isLoading)
         }
 
@@ -1656,7 +1688,7 @@ class ChatSessionViewModelTest {
         }
 
     @Test
-    fun `GIVEN an offline hub WHEN a message is sent THEN the question is marked failed offline and the error message shows`() =
+    fun `GIVEN an offline hub WHEN a message is sent THEN the question is marked failed offline and nothing shows under the composer`() =
         runTest(testDispatcher) {
             val session = ConversationSession(id = "s-1", userId = "u-1")
             everySuspend { getSessionUseCase("s-1") } returns Pair(session, emptyList())
@@ -1675,11 +1707,11 @@ class ChatSessionViewModelTest {
             val userMessage = state.messages.firstOrNull { it.role == MessageRole.USER }
             assertNotNull(userMessage)
             assertEquals(MessageStatus.FAILED_OFFLINE, userMessage?.status)
-            assertEquals("Network unavailable", state.errorMessage)
+            assertNull(state.problem)
         }
 
     @Test
-    fun `GIVEN a hub that fails unexpectedly WHEN a message is sent THEN the question is marked failed with an error and the error message shows`() =
+    fun `GIVEN a hub that fails unexpectedly WHEN a message is sent THEN the question is marked failed with an error and nothing shows under the composer`() =
         runTest(testDispatcher) {
             val session = ConversationSession(id = "s-1", userId = "u-1")
             everySuspend { getSessionUseCase("s-1") } returns Pair(session, emptyList())
@@ -1698,7 +1730,7 @@ class ChatSessionViewModelTest {
             val userMessage = state.messages.firstOrNull { it.role == MessageRole.USER }
             assertNotNull(userMessage)
             assertEquals(MessageStatus.FAILED_ERROR, userMessage?.status)
-            assertEquals("Internal error", state.errorMessage)
+            assertNull(state.problem)
         }
 
     // ---- which end the turn reached ----------------------------------------
@@ -1769,7 +1801,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(TurnState.StillWorking, state.turnState)
             assertEquals("Three things", state.streamingMessage)
-            assertNull(state.errorMessage, "giving up on waiting is not the answer failing")
+            assertNull(state.problem, "giving up on waiting is not the answer failing")
             assertFalse(state.canSend)
         }
 
@@ -2591,6 +2623,26 @@ class ChatSessionViewModelTest {
         }
 
     @Test
+    fun `GIVEN a failed answer WHEN Try again can't reach the hub THEN the answer still shows as failed with its reason`() =
+        runTest(testDispatcher) {
+            loadedSession()
+            every { streamChatTurnUseCase("s-1", any(), any()) } returns
+                flowOf(ChatStreamEvent.TurnFailed(TurnFailureReason.AgentUnavailable))
+            viewModel.onAction(ChatSessionAction.Send("What's left before Friday?"))
+            advanceUntilIdle()
+            every { regenerateAnswerUseCase("s-1", any()) } returns
+                flow { throw ServerOfflineException("Network unavailable") }
+
+            viewModel.onAction(ChatSessionAction.TryAgain)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(TurnState.Failed, state.turnState)
+            assertEquals(TurnFailureReason.AgentUnavailable, state.failureReason)
+            assertEquals(ChatProblem.RetryAnswer(unreachable = true), state.problem)
+        }
+
+    @Test
     fun `GIVEN a failed turn that has ended WHEN a second message is sent THEN both questions are in the chat`() =
         runTest(testDispatcher) {
             loadedSession()
@@ -2677,7 +2729,7 @@ class ChatSessionViewModelTest {
         }
 
     @Test
-    fun `GIVEN a new chat where the hub refuses to create one WHEN a typed message is sent THEN the text stays in the composer and an error shows`() =
+    fun `GIVEN a new chat where the hub refuses to create one WHEN a typed message is sent THEN the text stays in the composer and it says the chat didn't start`() =
         runTest(testDispatcher) {
             // A brand new chat, and the hub refuses to create one. Nothing typed is ever cleared
             // (design notes §2): losing the message is worse than the failure that caused it.
@@ -2691,7 +2743,24 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals("Hi", state.composerText)
-            assertNotNull(state.errorMessage, "a send that went nowhere has to say so")
+            assertEquals(ChatProblem.StartChat(unreachable = false), state.problem)
+        }
+
+    @Test
+    fun `GIVEN an unreachable hub WHEN the first message of a new chat is sent THEN it says the chat didn't start and keeps the text`() =
+        runTest(testDispatcher) {
+            everySuspend { listAgentsUseCase() } returns listOf(coordinator)
+            everySuspend { createSessionUseCase(any(), any(), any()) } throws ServerOfflineException("hub down")
+            viewModel.open(null)
+            advanceUntilIdle()
+            viewModel.onAction(ChatSessionAction.ComposerTextChanged("Hi"))
+
+            viewModel.onAction(ChatSessionAction.Send("Hi"))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Hi", state.composerText)
+            assertEquals(ChatProblem.StartChat(unreachable = true), state.problem)
         }
 
     @Test
@@ -2794,7 +2863,7 @@ class ChatSessionViewModelTest {
             assertEquals("agent-coord", state.selectedAgentId)
             assertEquals("Home Coordinator", state.agentName)
             assertEquals(listOf("agent-coord"), state.agents.map { it.id })
-            assertNull(state.errorMessage, "a missing list must not block the chat")
+            assertNull(state.problem, "a missing list must not block the chat")
         }
 
     @Test
@@ -2868,6 +2937,23 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertNull(state.loadFailure)
+            assertEquals(listOf(question.id), state.messages.map { it.id })
+        }
+
+    @Test
+    fun `GIVEN a chat on screen WHEN a refresh can't reach the hub THEN the chat stays and it says it didn't refresh`() =
+        runTest(testDispatcher) {
+            everySuspend { getSessionUseCase("s-1") } returns
+                Pair(ConversationSession(id = "s-1", userId = "u-1"), listOf(question))
+            viewModel.open("s-1")
+            advanceUntilIdle()
+            everySuspend { getSessionUseCase("s-1") } throws ServerOfflineException("Server offline")
+
+            viewModel.refresh()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(ChatProblem.Reload(unreachable = true), state.problem)
             assertEquals(listOf(question.id), state.messages.map { it.id })
         }
 

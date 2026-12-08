@@ -18,6 +18,7 @@ import com.homelab.household.domain.model.MessageStatus
 import com.homelab.household.domain.model.ProposalDetails
 import com.homelab.household.domain.model.ProposalStatus
 import com.homelab.household.domain.model.ToolSummary
+import com.homelab.household.domain.model.TurnFailureReason
 import com.homelab.household.domain.model.alwaysAsks
 import com.homelab.household.domain.model.withEdit
 import com.homelab.household.domain.usecase.AsksBeforeSecretOffUseCase
@@ -232,6 +233,9 @@ class ChatSessionViewModel(
     /** The question the followed turn answers, so a resumed turn still marks it sent. */
     private var followingUserMessageId: String? = null
 
+    /** Why the answer had failed before Try again, put back if Try again can't reach the hub. */
+    private var reasonBeforeTryAgain: TurnFailureReason? = null
+
     private var opened = false
 
     /** Off the screen: a turn left waiting stops asking until the app comes back. */
@@ -272,7 +276,7 @@ class ChatSessionViewModel(
 
     private fun startNewChat() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, problem = null) }
             // A list that cannot be had is not a chat that cannot start: the Coordinator is fetched
             // on its own, and the picker says what went missing.
             val listed = runCatchingSafe { listAgentsUseCase() }.getOrNull()
@@ -412,7 +416,7 @@ class ChatSessionViewModel(
 
     /** Reads the chat from the hub onto the screen. False when it could not be read: the error says why. */
     private suspend fun readSession(sessionId: String): Boolean {
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        _uiState.update { it.copy(isLoading = true, problem = null) }
         try {
             val (session, messages) = getSessionUseCase(sessionId)
             // The agent is chrome, not the conversation: failing to name it must not stop the
@@ -458,7 +462,7 @@ class ChatSessionViewModel(
                 } else {
                     it.copy(
                         isLoading = false,
-                        errorMessage = e.message ?: "Failed to load session",
+                        problem = ChatProblem.Reload(unreachable = e is ServerOfflineException),
                     )
                 }
             }
@@ -525,7 +529,10 @@ class ChatSessionViewModel(
                     send(content)
                 } catch (e: Throwable) {
                     _uiState.update {
-                        it.copy(isStartingChat = false, errorMessage = e.message ?: "Failed to start a chat")
+                        it.copy(
+                            isStartingChat = false,
+                            problem = ChatProblem.StartChat(unreachable = e is ServerOfflineException),
+                        )
                     }
                 }
             }
@@ -656,6 +663,9 @@ class ChatSessionViewModel(
         val currentSession = _uiState.value.session ?: return
         if (_uiState.value.turnState != TurnState.Failed) return
 
+        // A Try again that can't get through leaves the answer as it was: still failed, for the
+        // same reason, which is still true.
+        reasonBeforeTryAgain = _uiState.value.failureReason
         _uiState.update { it.startingTurn() }
 
         follow(
@@ -725,11 +735,20 @@ class ChatSessionViewModel(
                             } else {
                                 MessageStatus.FAILED_ERROR
                             }
+                        // The bubble's "Not sent · Retry" says a question didn't go. A Try again that
+                        // didn't go leaves the failed answer, and its Try again, where they were.
+                        val tryingAgain = userMessageId == null
                         _uiState.update { state ->
                             state.copy(
                                 streamingMessage = null,
-                                turnState = TurnState.Idle,
-                                errorMessage = e.message ?: "Streaming failed",
+                                turnState = if (tryingAgain) TurnState.Failed else TurnState.Idle,
+                                failureReason = if (tryingAgain) reasonBeforeTryAgain else state.failureReason,
+                                problem =
+                                    if (tryingAgain) {
+                                        ChatProblem.RetryAnswer(unreachable = e is ServerOfflineException)
+                                    } else {
+                                        state.problem
+                                    },
                                 messages =
                                     state.messages.map { msg ->
                                         if (msg.id == userMessageId) msg.copy(status = failedStatus) else msg
@@ -966,7 +985,13 @@ class ChatSessionViewModel(
         viewModelScope.launch {
             runCatchingSafe { setToolApprovalUseCase(made.tool, made.action, automatic = false) }
                 .onSuccess { _uiState.update { it.copy(madeAutomatic = null) } }
-                .onFailure { e -> _uiState.update { it.copy(errorMessage = e.message ?: "Couldn’t undo") } }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            problem = ChatProblem.UndoAutomatic(unreachable = e is ServerOfflineException),
+                        )
+                    }
+                }
         }
     }
 
@@ -1071,7 +1096,11 @@ class ChatSessionViewModel(
                     )
                 }
             } catch (e: Throwable) {
-                _uiState.update { it.copy(errorMessage = e.message ?: "Failed to toggle secret mode") }
+                _uiState.update {
+                    it.copy(
+                        problem = ChatProblem.ToggleSecret(unreachable = e is ServerOfflineException),
+                    )
+                }
             }
         }
     }
@@ -1187,7 +1216,7 @@ private fun ChatSessionUiState.startingTurn() =
         streamingMessage = "",
         turnState = TurnState.Streaming,
         failureReason = null,
-        errorMessage = null,
+        problem = null,
         secretOffer = null,
         isThinking = false,
         isWakingUp = false,

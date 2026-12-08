@@ -143,7 +143,8 @@ data class ChatSessionUiState(
      * answer until the next message is sent.
      */
     val madeAutomatic: AutomaticWrite? = null,
-    val errorMessage: String? = null,
+    /** What the member asked for that didn't happen, said under the composer. */
+    val problem: ChatProblem? = null,
     /**
      * The chat couldn't be read when it opened, so there is nothing of it to show: the screen says
      * why, with Try again, instead of a new chat's greeting. Null once it has been read, and for a

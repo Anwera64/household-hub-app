@@ -843,6 +843,16 @@
     <string name="conversation_load_unreachable_line">This chat is kept on the hub, so there’s nothing to show until it’s back.</string>
     <string name="conversation_load_failed_title">Couldn’t load this chat</string>
     <string name="conversation_load_failed_line">The hub answered with an error. Try again in a moment.</string>
+    <string name="conversation_start_unreachable">Can’t reach your hub, so the chat didn’t start. Your message is still here.</string>
+    <string name="conversation_start_failed">The chat didn’t start. Your message is still here, so try again in a moment.</string>
+    <string name="conversation_retry_answer_unreachable">Can’t reach your hub, so the answer wasn’t asked for again.</string>
+    <string name="conversation_retry_answer_failed">The answer wasn’t asked for again. Try again in a moment.</string>
+    <string name="conversation_undo_automatic_unreachable">Couldn’t undo: can’t reach your hub.</string>
+    <string name="conversation_undo_automatic_failed">Couldn’t undo. Try again in a moment.</string>
+    <string name="conversation_secret_unreachable">Can’t reach your hub, so Secret Mode didn’t change.</string>
+    <string name="conversation_secret_failed">Secret Mode didn’t change. Try again in a moment.</string>
+    <string name="conversation_reload_unreachable">Can’t reach your hub, so this chat didn’t refresh.</string>
+    <string name="conversation_reload_failed">This chat didn’t refresh. Try again in a moment.</string>
     <!-- Memory page (slice 5, canvas "Memory (slice 5)") -->
     <string name="profile_memory_section">What the agents know</string>
     <string name="profile_memories">Memories</string>
