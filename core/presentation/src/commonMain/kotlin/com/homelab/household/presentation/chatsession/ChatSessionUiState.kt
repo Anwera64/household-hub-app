@@ -143,7 +143,6 @@ data class ChatSessionUiState(
      * answer until the next message is sent.
      */
     val madeAutomatic: AutomaticWrite? = null,
-    val errorMessage: String? = null,
     /** What the member asked for that didn't happen, said under the composer. */
     val problem: ChatProblem? = null,
     /**

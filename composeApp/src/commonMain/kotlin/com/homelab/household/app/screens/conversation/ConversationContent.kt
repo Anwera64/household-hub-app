@@ -65,11 +65,21 @@ import com.homelab.household.app.resources.conversation_load_unreachable_line
 import com.homelab.household.app.resources.conversation_load_unreachable_title
 import com.homelab.household.app.resources.conversation_reconnecting
 import com.homelab.household.app.resources.conversation_reconnecting_detail
+import com.homelab.household.app.resources.conversation_reload_failed
+import com.homelab.household.app.resources.conversation_reload_unreachable
+import com.homelab.household.app.resources.conversation_retry_answer_failed
+import com.homelab.household.app.resources.conversation_retry_answer_unreachable
+import com.homelab.household.app.resources.conversation_secret_failed
+import com.homelab.household.app.resources.conversation_secret_unreachable
+import com.homelab.household.app.resources.conversation_start_failed
+import com.homelab.household.app.resources.conversation_start_unreachable
 import com.homelab.household.app.resources.conversation_still_working
 import com.homelab.household.app.resources.conversation_still_working_detail
 import com.homelab.household.app.resources.conversation_thinking
 import com.homelab.household.app.resources.conversation_thought
 import com.homelab.household.app.resources.conversation_try_again
+import com.homelab.household.app.resources.conversation_undo_automatic_failed
+import com.homelab.household.app.resources.conversation_undo_automatic_unreachable
 import com.homelab.household.app.resources.conversation_unreachable_line
 import com.homelab.household.app.resources.conversation_unreachable_title
 import com.homelab.household.app.resources.conversation_waking_up
@@ -89,6 +99,7 @@ import com.homelab.household.domain.model.MessageRole
 import com.homelab.household.domain.model.MessageStatus
 import com.homelab.household.domain.model.TurnFailureReason
 import com.homelab.household.presentation.chatsession.CardTimes
+import com.homelab.household.presentation.chatsession.ChatProblem
 import com.homelab.household.presentation.chatsession.ChatSessionAction
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import com.homelab.household.presentation.chatsession.LoadFailure
@@ -264,7 +275,7 @@ fun ConversationContent(
                 // sitting in the field above, so it can simply be sent again.
                 // A card is waiting: the message stays in the field, and this says what to do first.
                 val failure =
-                    if (state.holdingForCard) stringResource(Res.string.tool_card_hold) else state.errorMessage
+                    if (state.holdingForCard) stringResource(Res.string.tool_card_hold) else state.problem?.words()
                 if (failure != null) {
                     Text(
                         text = failure,
@@ -893,6 +904,34 @@ internal fun ConversationTopBar(
             Text(text = state.agentName, style = type.heading, color = colors.textPrimary)
         }
     }
+}
+
+/** What didn't happen, in the app's own words: never the exception's, which named the hub's host. */
+@Composable
+private fun ChatProblem.words(): String {
+    val (unreachableWords, failedWords) =
+        when (this) {
+            is ChatProblem.StartChat -> {
+                Res.string.conversation_start_unreachable to Res.string.conversation_start_failed
+            }
+
+            is ChatProblem.RetryAnswer -> {
+                Res.string.conversation_retry_answer_unreachable to Res.string.conversation_retry_answer_failed
+            }
+
+            is ChatProblem.UndoAutomatic -> {
+                Res.string.conversation_undo_automatic_unreachable to Res.string.conversation_undo_automatic_failed
+            }
+
+            is ChatProblem.ToggleSecret -> {
+                Res.string.conversation_secret_unreachable to Res.string.conversation_secret_failed
+            }
+
+            is ChatProblem.Reload -> {
+                Res.string.conversation_reload_unreachable to Res.string.conversation_reload_failed
+            }
+        }
+    return stringResource(if (unreachable) unreachableWords else failedWords)
 }
 
 /**

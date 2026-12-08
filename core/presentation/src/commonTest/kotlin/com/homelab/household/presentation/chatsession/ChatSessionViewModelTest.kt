@@ -184,7 +184,7 @@ class ChatSessionViewModelTest {
             assertEquals("s-1", state.session?.id)
             assertEquals(2, state.messages.size)
             assertEquals(false, state.isLoading)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
         }
 
     @Test
@@ -545,7 +545,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertEquals("Also lunch?", state.composerText)
             assertTrue(state.holdingForCard)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
             assertEquals(TurnState.AwaitingApproval, state.turnState)
             assertEquals(listOf("m-1", "m-2"), state.messages.map { it.id })
         }
@@ -635,7 +635,7 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertTrue(state.isLocked)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
         }
 
     @Test
@@ -886,7 +886,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertTrue(state.isLocked)
             assertFalse(state.isLoading)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
             assertEquals(emptyList(), state.messages)
         }
 
@@ -922,7 +922,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertFalse(state.isLocked)
             assertTrue(state.askingForPinToSend)
-            assertNull(state.errorMessage)
+            assertNull(state.problem)
             assertEquals("Also lunch?", state.composerText)
             assertEquals(TurnState.Idle, state.turnState)
             assertEquals(listOf("m-1"), state.messages.map { it.id })
@@ -976,7 +976,6 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals("Also lunch?", state.composerText)
-            assertNotNull(state.errorMessage)
             assertEquals(ChatProblem.Reload(unreachable = true), state.problem)
             verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", "Also lunch?", any()) }
         }
@@ -1511,7 +1510,6 @@ class ChatSessionViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals(LoadFailure.Unreachable, state.loadFailure)
-            assertNull(state.errorMessage)
             assertEquals(false, state.isLoading)
         }
 
@@ -1709,7 +1707,6 @@ class ChatSessionViewModelTest {
             val userMessage = state.messages.firstOrNull { it.role == MessageRole.USER }
             assertNotNull(userMessage)
             assertEquals(MessageStatus.FAILED_OFFLINE, userMessage?.status)
-            assertNull(state.errorMessage)
             assertNull(state.problem)
         }
 
@@ -1733,7 +1730,6 @@ class ChatSessionViewModelTest {
             val userMessage = state.messages.firstOrNull { it.role == MessageRole.USER }
             assertNotNull(userMessage)
             assertEquals(MessageStatus.FAILED_ERROR, userMessage?.status)
-            assertNull(state.errorMessage)
             assertNull(state.problem)
         }
 
@@ -1805,7 +1801,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(TurnState.StillWorking, state.turnState)
             assertEquals("Three things", state.streamingMessage)
-            assertNull(state.errorMessage, "giving up on waiting is not the answer failing")
+            assertNull(state.problem, "giving up on waiting is not the answer failing")
             assertFalse(state.canSend)
         }
 
@@ -2867,7 +2863,7 @@ class ChatSessionViewModelTest {
             assertEquals("agent-coord", state.selectedAgentId)
             assertEquals("Home Coordinator", state.agentName)
             assertEquals(listOf("agent-coord"), state.agents.map { it.id })
-            assertNull(state.errorMessage, "a missing list must not block the chat")
+            assertNull(state.problem, "a missing list must not block the chat")
         }
 
     @Test
