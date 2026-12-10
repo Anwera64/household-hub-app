@@ -149,15 +149,18 @@ test('App release workflow', async (t) => {
   });
 });
 
-test('Merging an app version bump releases it', async (t) => {
+test('Merging an app version bump on a release branch releases it', async (t) => {
   const workflow = read(RELEASE_TAGS_PATH);
 
-  await t.test('runs on master and release branches, only when the version or this workflow changed', () => {
+  // Master carries the latest released version and never releases: a bump there would ship the next
+  // slice's work as a patch.
+  await t.test('runs on release branches only, never master, and only when the version or this workflow changed', () => {
     assert.ok(fs.existsSync(RELEASE_TAGS_PATH), '.github/workflows/release-tags.yml must exist');
     const on = topLevelBlock(workflow, 'on');
     const push = on.match(/^  push:\n((?:    [^\n]*\n)*)/m);
     assert.ok(push, 'must run on push');
-    assert.match(push[1], /branches: \[master, 'release\/\*\*'\]/);
+    assert.match(push[1], /^    branches: \['release\/\*\*'\]$/m, 'only release/x.y releases');
+    assert.doesNotMatch(on, /\bmaster\b/, 'master never releases');
     const paths = [...push[1].matchAll(/^      - (\S+)$/gm)].map((m) => m[1]).sort();
     assert.deepEqual(paths, ['.github/workflows/release-tags.yml', 'gradle.properties']);
     assert.doesNotMatch(on, /pull_request|tags:/, 'only a merge tags');

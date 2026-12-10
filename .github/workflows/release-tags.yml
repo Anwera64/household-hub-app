@@ -1,8 +1,12 @@
 name: Release tags
 
-# Merging a version bump is the release: when app.version has no release yet, this tags the merge
-# and runs release.yml, which nothing else starts. A version that is already released does
-# nothing; one that is tagged but has no release stops the run with an error, never skipped.
+# Merging a version bump into release/x.y is the release: when app.version has no release yet, this
+# tags the merge and runs release.yml, which nothing else starts. A version that is already released
+# does nothing; one that is tagged but has no release stops the run with an error, never skipped.
+#
+# Master never releases: it carries the latest released version, brought back by a sync pull request
+# after each release (version-sync.yml checks it daily). A bump on master would ship the next slice's
+# work as a patch.
 #
 # A release is the latest when its version is the highest vX.Y.Z tag, whichever branch it was merged
 # into: a minor from its release/x.y branch is, and so is that minor's patch, but a patch on an older
@@ -10,7 +14,7 @@ name: Release tags
 
 on:
   push:
-    branches: [master, 'release/**']
+    branches: ['release/**']
     paths:
       - gradle.properties
       - .github/workflows/release-tags.yml

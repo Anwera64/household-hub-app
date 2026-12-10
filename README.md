@@ -16,4 +16,5 @@ git config core.hooksPath .githooks   # once per clone: ktlint and the architect
 ```
 
 Modules keep three layers, `presentation -> domain <- data`, and tests guard the boundaries. Merging
-a bump of `app.version` in `gradle.properties` releases it, tagged `v<version>`.
+a bump of `app.version` in `gradle.properties` into a `release/x.y` branch releases it, tagged
+`v<version>`; master never releases.

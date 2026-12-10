@@ -1,0 +1,31 @@
+name: Version sync
+
+# Master never releases, but it carries the latest released version: after a slice ships from
+# release/x.y, and after each patch, a sync pull request sets master's app.version to it. This fails
+# when one was forgotten, that is when a vX.Y.Z tag is higher than master's app.version
+# (.github/scripts/version-sync.sh).
+#
+# A schedule runs on master, the default branch. GitHub tells whoever created this workflow, or last
+# changed its cron line, when a run fails.
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Master carries the latest released version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare app.version with the release tags
+        run: |
+          set -o pipefail
+          version="$(sed -n 's/^app\.version=//p' gradle.properties)"
+          git ls-remote --tags origin 'refs/tags/v*' | bash .github/scripts/version-sync.sh "$version"
