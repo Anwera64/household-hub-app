@@ -56,8 +56,28 @@ test('App release workflow', async (t) => {
     assert.match(check, /\[ "v\$version" = "\$TAG" \]/);
     assert.match(check, /\.\/gradlew jvmTest/);
     for (const name of ['android', 'ios']) {
-      assert.match(job(name), /needs: check/, `${name} waits for the check`);
+      assert.match(job(name), /^    needs: \[check, contract\]$/m, `${name} waits for the check and the hub contract`);
     }
+  });
+
+  await t.test('checks the app against the hub in production before anything is uploaded', () => {
+    const contract = job('contract');
+    assert.ok(contract, 'a contract job');
+    assert.match(contract, /ref: \$\{\{ env\.TAG \}\}/, 'the tagged code is what is checked');
+    assert.match(contract, /uses: \.\/\.github\/actions\/setup-client/);
+    assert.match(contract, /^    permissions:\n      contents: read\n/m);
+    // The token may only read household-hub-contract; the keys stay in the release environment.
+    assert.doesNotMatch(contract, /environment:/, 'the contract check needs no release key');
+    assert.deepEqual([...contract.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]), ['HUB_CONTRACT_TOKEN']);
+    // Unlike a fork PR, a release has the secret: without it the release stops instead of skipping.
+    assert.match(contract, /if \[ -z "\$GH_TOKEN" \]; then\n\s+echo "::error::[^"]*HUB_CONTRACT_TOKEN[^"]*"\n\s+exit 1/);
+    assert.match(
+      contract,
+      /gh release list --repo Anwera64\/household-hub-contract --exclude-drafts --limit 100 --json tagName --jq '\.\[\]\.tagName'\s*\\?\n?\s*\| bash \.github\/scripts\/hub-in-production\.sh/,
+      'the hub in production is the highest version with a contract'
+    );
+    assert.match(contract, /gh release download "\$hub" --repo Anwera64\/household-hub-contract --dir "\$RUNNER_TEMP\/contract"/);
+    assert.match(contract, /\.\/gradlew :core:data:jvmTest --tests "\*HubContract\*" "-Phub\.contract\.dir=\$RUNNER_TEMP\/contract"/);
   });
 
   await t.test('only the upload jobs see the keys, through the release environment', () => {

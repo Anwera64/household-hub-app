@@ -1,6 +1,7 @@
 name: Release
 
-# One app release: the JVM tests, then the household's app to the phones. Android goes to Firebase
+# One app release: the JVM tests and a check against the hub in production's contract, then the
+# household's app to the phones; either failing uploads nothing. Android goes to Firebase
 # App Distribution as a signed APK, iOS to TestFlight; neither build is kept anywhere else, and the
 # release notes are written once both have it. Only release-tags.yml runs this, when a merge bumps
 # app.version on a release/x.y branch: a pushed tag starts nothing, so nothing but a reviewed merge
@@ -66,9 +67,42 @@ jobs:
       - name: Run the JVM tests
         run: ./gradlew jvmTest
 
+  # The app against the hub in production, which the phones will call: the highest hub version with a
+  # contract in the private household-hub-contract (the hub's release publishes it). Pull requests
+  # check against the hub's master instead (ci.yml); this is the pair that ships.
+  contract:
+    name: Check the app against the hub in production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: ./.github/actions/setup-client
+
+      # A token that may only read household-hub-contract. A release always has it: without it, stop.
+      - name: Download the contract of the hub in production
+        env:
+          GH_TOKEN: ${{ secrets.HUB_CONTRACT_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::No HUB_CONTRACT_TOKEN, so the hub's contract can't be read and nothing is released."
+            exit 1
+          fi
+          hub="$(gh release list --repo Anwera64/household-hub-contract --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' \
+            | bash .github/scripts/hub-in-production.sh)"
+          echo "The hub in production: $hub"
+          gh release download "$hub" --repo Anwera64/household-hub-contract --dir "$RUNNER_TEMP/contract"
+
+      - name: Check the app against it
+        run: ./gradlew :core:data:jvmTest --tests "*HubContract*" "-Phub.contract.dir=$RUNNER_TEMP/contract"
+
   android:
     name: Android to Firebase App Distribution
-    needs: check
+    needs: [check, contract]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
@@ -115,7 +149,7 @@ jobs:
 
   ios:
     name: iOS to TestFlight
-    needs: check
+    needs: [check, contract]
     runs-on: macos-26
     timeout-minutes: 60
     environment: release
