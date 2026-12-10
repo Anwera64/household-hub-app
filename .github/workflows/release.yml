@@ -3,10 +3,11 @@ name: Release
 # One app release: the JVM tests, then the household's app to the phones. Android goes to Firebase
 # App Distribution as a signed APK, iOS to TestFlight; neither build is kept anywhere else, and the
 # release notes are written once both have it. Only release-tags.yml runs this, when a merge bumps
-# app.version: a pushed tag starts nothing, so nothing but a reviewed merge reaches the stores.
+# app.version on a release/x.y branch: a pushed tag starts nothing, so nothing but a reviewed merge
+# reaches the stores.
 #
-# The keys live in the "release" environment, which only master and release/* may use, so no pull
-# request run and no tag can reach them.
+# The keys live in the "release" environment, which only release/* may use, so no pull request run,
+# no tag and no master run can reach them.
 
 on:
   workflow_call:
