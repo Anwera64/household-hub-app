@@ -20,10 +20,12 @@ fun gradleProperty(name: String): String = providers.gradleProperty(name).get()
 
 android {
     namespace = "com.homelab.household"
-    compileSdk =
-        libs.versions.android.compileSdk
-            .get()
-            .toInt()
+    compileSdk {
+        version =
+            release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+    }
 
     defaultConfig {
         applicationId = "com.homelab.household"
