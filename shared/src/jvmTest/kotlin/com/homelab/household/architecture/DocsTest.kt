@@ -86,6 +86,14 @@ class DocsTest {
         for (skill in SKILLS) assertTrue(agents.contains("`$skill`"), "AGENTS.md must name `$skill`")
     }
 
+    @Test
+    fun `GIVEN AGENTS md WHEN it is read THEN it says who runs each manual-test step`() {
+        val agents = File(clientRootDir, "AGENTS.md").readText()
+        for (tag in listOf("`[QA]`", "`[real model]`", "`[you]`")) {
+            assertTrue(agents.contains(tag), "AGENTS.md must name the manual-test tag $tag")
+        }
+    }
+
     private fun skillText(skill: String): String =
         File(clientRootDir, ".claude/skills/$skill/SKILL.md").readText().replace("\r\n", "\n")
 
