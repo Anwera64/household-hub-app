@@ -53,6 +53,7 @@ Dependencies point inward: `presentation -> domain <- data`.
 - Patches for the latest minor: fix on `master` first, then cherry-pick into `release/x.y`. No new release branches for older minors. The `patch-release` skill walks through it, labels the `master` PR `shipped-in-patch` afterwards so the next minor's notes leave it out, and ends with the same sync PR.
 - The daily `version-sync.yml` workflow fails when master's `app.version` is behind the highest release tag: a sync PR was forgotten.
 - Testing a PR on the phone against the dev hub is the `test-pr` skill; a hub change it needs goes to the dev hub first, with the backend repo's `test-mr`.
+- Every manual-test step in a PR starts with `[QA]` (a test hub with a fake model and an emulator can run it), `[real model]` (answer quality, tool choice, timings) or `[you]` (a real phone, production, a judgement call). A step that needs two takes the stronger tag: `[you]` over `[real model]` over `[QA]`.
 
 ## Tests
 - Name every test `` `GIVEN <situation> WHEN <action> THEN <outcome>` ``, in household language rather than class or method names. The name carries the structure: the body has no `// GIVEN`, `// WHEN` or `// THEN` comments.
