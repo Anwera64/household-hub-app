@@ -765,8 +765,9 @@ class ConversationScreenTest {
 
     @Test
     fun `GIVEN every previewed state WHEN it is drawn THEN the agent is shown`() {
-        // A chat that couldn't load has no agent to name: its top bar is Back alone.
-        provider.values.filter { it.loadFailure == null }.toList().forEach { state ->
+        // A chat that couldn't load has no agent to name: its top bar is Back alone. Nor does a new
+        // chat that couldn't find one: it says so under the greeting instead.
+        provider.values.filter { it.loadFailure == null && it.agentName.isNotEmpty() }.toList().forEach { state ->
             runComposeUiTest {
                 conversationScreen(state)
 
@@ -906,8 +907,75 @@ class ConversationScreenTest {
             onConversation {
                 tapsTheAvatar()
 
-                seesAgentsDidNotLoad()
-                tapsTryAgain()
+                seesAgentsDidNotLoad(keepGoingWith = "Home Coordinator")
+                tapsTryAgainInThePicker()
+            }
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.RetryAgents), actions)
+        }
+
+    @Test
+    fun `GIVEN an agent known and an unreachable hub WHEN the picker opens THEN it names the agent and says the hub can't be reached`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("New chat, hub unreachable, an agent known"))
+
+            onConversation {
+                tapsTheAvatar()
+
+                seesThePickerSayTheHubCannotBeReachedRightNow(keepGoingWith = "Home Coordinator")
+            }
+        }
+
+    /** Canvas: New chat · can't reach the hub, no agent yet — app#92. */
+    @Test
+    fun `GIVEN a new chat with no agent because the hub is unreachable WHEN it is shown THEN it says so with Try again and no blank name`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("New chat, hub unreachable, no agent"))
+
+            onConversation {
+                seesGreeting("Emma")
+                seesTheAgentsCouldNotLoadBecauseTheHubIsUnreachable()
+                seesTryAgain()
+                seesTheNoAgentPlaceholder()
+                seesNoBlankAgentName()
+            }
+        }
+
+    @Test
+    fun `GIVEN a new chat with no agent because the list didn't come WHEN it is shown THEN it says the agents didn't load with Try again`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("New chat, agents didn't load, no agent"))
+
+            onConversation {
+                seesTheAgentsDidNotLoadUnderTheGreeting()
+                seesTryAgain()
+                seesNoBlankAgentName()
+            }
+        }
+
+    @Test
+    fun `GIVEN a new chat with no agent WHEN Try again is tapped THEN the agents are asked for`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("New chat, hub unreachable, no agent"), onAction = { actions += it })
+
+            onConversation { tapsTryAgain() }
+
+            assertEquals(listOf<ChatSessionAction>(ChatSessionAction.RetryAgents), actions)
+        }
+
+    /** Canvas: Picker · can't reach the hub — app#92. */
+    @Test
+    fun `GIVEN no agent and an unreachable hub WHEN the picker opens THEN it says the hub can't be reached with Try again`() =
+        runComposeUiTest {
+            val actions = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("New chat, hub unreachable, no agent"), onAction = { actions += it })
+
+            onConversation {
+                tapsTheAvatar()
+
+                seesThePickerSayTheHubCannotBeReached()
+                doesNotSeeAgent("Home Coordinator")
+                tapsTryAgainInThePicker()
             }
             assertEquals(listOf<ChatSessionAction>(ChatSessionAction.RetryAgents), actions)
         }

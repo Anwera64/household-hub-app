@@ -23,6 +23,7 @@ import com.homelab.household.domain.model.ToolSummary
 import com.homelab.household.domain.model.TurnFailureReason
 import com.homelab.household.presentation.chatsession.AgentChoice
 import com.homelab.household.presentation.chatsession.AgentOwner
+import com.homelab.household.presentation.chatsession.AgentsProblem
 import com.homelab.household.presentation.chatsession.AutomaticWrite
 import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import com.homelab.household.presentation.chatsession.LoadFailure
@@ -209,7 +210,34 @@ class ConversationUiStateProvider : PreviewParameterProvider<ChatSessionUiState>
                     session = null,
                     agents = listOf(coordinator),
                     selectedAgentId = coordinator.id,
-                    agentsFailed = true,
+                    agentsProblem = AgentsProblem.NoList,
+                ),
+            // Canvas: New chat · can't reach the hub, no agent yet — app#92. Neither the list nor the
+            // Coordinator came, so nobody is named: no title, and the greeting says why.
+            "New chat, hub unreachable, no agent" to
+                agent.copy(
+                    session = null,
+                    agentName = "",
+                    agentAvatar = "",
+                    agentTagline = "",
+                    agentsProblem = AgentsProblem.Unreachable,
+                ),
+            // The hub answered without the list, and the Coordinator didn't come either.
+            "New chat, agents didn't load, no agent" to
+                agent.copy(
+                    session = null,
+                    agentName = "",
+                    agentAvatar = "",
+                    agentTagline = "",
+                    agentsProblem = AgentsProblem.NoList,
+                ),
+            // The Coordinator is known, but the hub can't be reached for the rest of the list.
+            "New chat, hub unreachable, an agent known" to
+                agent.copy(
+                    session = null,
+                    agents = listOf(coordinator),
+                    selectedAgentId = coordinator.id,
+                    agentsProblem = AgentsProblem.Unreachable,
                 ),
             // Canvas: Conversation · couldn't load, can't reach the hub. Nothing of the chat to
             // show, so no greeting and no composer: only Back and Try again.

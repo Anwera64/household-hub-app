@@ -2834,7 +2834,7 @@ class ChatSessionViewModelTest {
             assertEquals(AgentOwner.Member("Liam"), state.agents.last().owner)
             assertEquals("agent-coord", state.selectedAgentId)
             assertEquals("Home Coordinator", state.agentName)
-            assertFalse(state.agentsFailed)
+            assertNull(state.agentsProblem)
             assertTrue(state.canChangeAgent)
         }
 
@@ -2846,7 +2846,7 @@ class ChatSessionViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(3, state.agents.size)
             assertEquals(AgentOwner.Unknown, state.agents.last().owner)
-            assertFalse(state.agentsFailed)
+            assertNull(state.agentsProblem)
         }
 
     @Test
@@ -2859,11 +2859,33 @@ class ChatSessionViewModelTest {
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertTrue(state.agentsFailed)
+            assertEquals(AgentsProblem.NoList, state.agentsProblem)
             assertEquals("agent-coord", state.selectedAgentId)
             assertEquals("Home Coordinator", state.agentName)
             assertEquals(listOf("agent-coord"), state.agents.map { it.id })
             assertNull(state.problem, "a missing list must not block the chat")
+        }
+
+    /** Airplane mode: neither the list nor the Coordinator on its own can be had. */
+    private fun TestScope.newChatOffline() {
+        everySuspend { listAgentsUseCase() } throws ServerOfflineException("no route")
+        everySuspend { getAgentUseCase("assistant") } throws ServerOfflineException("no route")
+        everySuspend { getCurrentUserUseCase() } returns
+            User(id = "user-emma", fullName = "Emma Doyle", isAdmin = true, isActive = true)
+        everySuspend { listHouseholdMembersUseCase() } returns emptyList()
+        viewModel.open(null)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `GIVEN an unreachable hub WHEN a new chat opens THEN no agent is chosen and the hub is unreachable`() =
+        runTest(testDispatcher) {
+            newChatOffline()
+
+            val state = viewModel.uiState.value
+            assertNull(state.selectedAgentId)
+            assertEquals("", state.agentName)
+            assertEquals(AgentsProblem.Unreachable, state.agentsProblem)
         }
 
     @Test
@@ -3172,9 +3194,58 @@ class ChatSessionViewModelTest {
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertFalse(state.agentsFailed)
+            assertNull(state.agentsProblem)
             assertEquals(3, state.agents.size)
             assertEquals("agent-coord", state.selectedAgentId)
+        }
+
+    @Test
+    fun `GIVEN a new chat that opened with no agent WHEN the agents load on Try again THEN the Coordinator is chosen and named`() =
+        runTest(testDispatcher) {
+            newChatOffline()
+
+            everySuspend { listAgentsUseCase() } returns listOf(researcher, coordinator, scout)
+            viewModel.onAction(ChatSessionAction.RetryAgents)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("agent-coord", state.selectedAgentId)
+            assertEquals("Home Coordinator", state.agentName)
+            assertEquals(coordinator.avatar, state.agentAvatar)
+            assertEquals(coordinator.description, state.agentTagline)
+        }
+
+    @Test
+    fun `GIVEN a new chat that opened with no agent WHEN Try again fails for another reason THEN it says the hub answered without the list`() =
+        runTest(testDispatcher) {
+            newChatOffline()
+
+            everySuspend { listAgentsUseCase() } throws RuntimeException("agents down")
+            viewModel.onAction(ChatSessionAction.RetryAgents)
+            advanceUntilIdle()
+
+            assertEquals(AgentsProblem.NoList, viewModel.uiState.value.agentsProblem)
+        }
+
+    @Test
+    fun `GIVEN a new chat that opened with no agent WHEN the first message starts it THEN the chat is named after the Coordinator`() =
+        runTest(testDispatcher) {
+            newChatOffline()
+            everySuspend { listAgentsUseCase() } returns listOf(coordinator, researcher, scout)
+            everySuspend { createSessionUseCase(any(), any(), any()) } returns
+                ConversationSession(id = "s-new", userId = "user-emma", agentId = "agent-coord")
+            every { streamChatTurnUseCase("s-new", "Hi", any()) } returns
+                flowOf(ChatStreamEvent.Done(messageId = "m-1", assistantContent = "Hello"))
+
+            viewModel.onAction(ChatSessionAction.Send("Hi"))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            verifySuspend { createSessionUseCase("agent-coord", any(), any()) }
+            assertEquals("agent-coord", state.selectedAgentId)
+            assertEquals("Home Coordinator", state.agentName)
+            assertEquals(3, state.agents.size)
+            assertNull(state.agentsProblem)
         }
 
     // ---- which dates of a repeating event (repeating events) ---------------

@@ -279,26 +279,24 @@ class ChatSessionViewModel(
             _uiState.update { it.copy(isLoading = true, problem = null) }
             // A list that cannot be had is not a chat that cannot start: the Coordinator is fetched
             // on its own, and the picker says what went missing.
-            val listed = runCatchingSafe { listAgentsUseCase() }.getOrNull()
+            val listing = runCatchingSafe { listAgentsUseCase() }
+            val listed = listing.getOrNull()
             val agent =
                 if (listed != null) {
-                    listed.firstOrNull { it.slug == BUILT_IN_AGENT_SLUG } ?: listed.firstOrNull()
+                    listed.defaultChoice()
                 } else {
                     runCatchingSafe { getAgentUseCase(BUILT_IN_AGENT_SLUG) }.getOrNull()
                 }
             val choices = choicesFor(listed ?: listOfNotNull(agent))
             _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    session = null,
-                    messages = emptyList(),
-                    agents = choices,
-                    agentsFailed = listed == null,
-                    selectedAgentId = agent?.id,
-                    agentName = agent?.name.orEmpty(),
-                    agentAvatar = agent?.avatar.orEmpty(),
-                    agentTagline = agent?.description.orEmpty(),
-                )
+                it
+                    .copy(
+                        isLoading = false,
+                        session = null,
+                        messages = emptyList(),
+                        agents = choices,
+                        agentsProblem = listing.exceptionOrNull()?.toAgentsProblem(),
+                    ).choosing(agent)
             }
         }
     }
@@ -341,15 +339,47 @@ class ChatSessionViewModel(
     /** Asks for the list again after it failed. Whatever is chosen stays chosen. */
     private fun retryAgents() {
         viewModelScope.launch {
-            val listed = runCatchingSafe { listAgentsUseCase() }.getOrNull() ?: return@launch
+            val listing = runCatchingSafe { listAgentsUseCase() }
+            val listed = listing.getOrElse { e ->
+                _uiState.update { it.copy(agentsProblem = e.toAgentsProblem()) }
+                return@launch
+            }
             val choices = choicesFor(listed)
-            _uiState.update { it.copy(agents = choices, agentsFailed = false) }
+            _uiState.update { state ->
+                val withList = state.copy(agents = choices, agentsProblem = null)
+                // A chat that opened with nobody to talk to gets the agent it would have had.
+                if (state.selectedAgentId == null) withList.choosing(listed.defaultChoice()) else withList
+            }
         }
     }
 
+    /** The agent a new chat starts with unless another is picked: the Coordinator, else the first listed. */
+    private fun List<AgentPersonality>.defaultChoice(): AgentPersonality? =
+        firstOrNull { it.slug == BUILT_IN_AGENT_SLUG } ?: firstOrNull()
+
+    /** Makes [agent] the one the new chat talks to, and the one its greeting and header name. */
+    private fun ChatSessionUiState.choosing(agent: AgentPersonality?): ChatSessionUiState =
+        copy(
+            selectedAgentId = agent?.id,
+            agentName = agent?.name.orEmpty(),
+            agentAvatar = agent?.avatar.orEmpty(),
+            agentTagline = agent?.description.orEmpty(),
+        )
+
+    private fun Throwable.toAgentsProblem(): AgentsProblem =
+        if (this is ServerOfflineException) AgentsProblem.Unreachable else AgentsProblem.NoList
+
+    /**
+     * One more try at the list for a new chat that opened with nobody to talk to: the default agent
+     * is chosen and named, and a picker opened afterwards shows the fresh list. Throws as the list
+     * does.
+     */
     private suspend fun defaultAgent(): AgentPersonality? {
-        val agents = listAgentsUseCase()
-        return agents.firstOrNull { it.slug == BUILT_IN_AGENT_SLUG } ?: agents.firstOrNull()
+        val listed = listAgentsUseCase()
+        val agent = listed.defaultChoice()
+        val choices = choicesFor(listed)
+        _uiState.update { it.copy(agents = choices, agentsProblem = null).choosing(agent) }
+        return agent
     }
 
     /**

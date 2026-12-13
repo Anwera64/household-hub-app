@@ -51,9 +51,12 @@ import com.homelab.household.app.components.ToolRunningChip
 import com.homelab.household.app.components.TurnStatusLine
 import com.homelab.household.app.icons.HearthIcon
 import com.homelab.household.app.resources.Res
+import com.homelab.household.app.resources.conversation_agents_failed
+import com.homelab.household.app.resources.conversation_agents_unreachable
 import com.homelab.household.app.resources.conversation_back
 import com.homelab.household.app.resources.conversation_composer_idle
 import com.homelab.household.app.resources.conversation_composer_leave
+import com.homelab.household.app.resources.conversation_composer_no_agent
 import com.homelab.household.app.resources.conversation_composer_secret
 import com.homelab.household.app.resources.conversation_composer_waiting
 import com.homelab.household.app.resources.conversation_failed_line
@@ -98,6 +101,7 @@ import com.homelab.household.domain.model.HubTool
 import com.homelab.household.domain.model.MessageRole
 import com.homelab.household.domain.model.MessageStatus
 import com.homelab.household.domain.model.TurnFailureReason
+import com.homelab.household.presentation.chatsession.AgentsProblem
 import com.homelab.household.presentation.chatsession.CardTimes
 import com.homelab.household.presentation.chatsession.ChatProblem
 import com.homelab.household.presentation.chatsession.ChatSessionAction
@@ -315,6 +319,8 @@ fun ConversationContent(
                             else -> {
                                 if (secret) {
                                     stringResource(Res.string.conversation_composer_secret)
+                                } else if (state.agentUnknown) {
+                                    stringResource(Res.string.conversation_composer_no_agent)
                                 } else {
                                     stringResource(Res.string.conversation_composer_idle, state.agentName)
                                 }
@@ -354,7 +360,7 @@ fun ConversationContent(
                     AgentPickerSheet(
                         agents = state.agents,
                         selectedAgentId = state.selectedAgentId,
-                        failed = state.agentsFailed,
+                        problem = state.agentsProblem,
                         currentAgentName = state.agentName,
                         onSelect = { agentId ->
                             onAction(ChatSessionAction.SelectAgent(agentId))
@@ -370,13 +376,28 @@ fun ConversationContent(
                     color = colors.textPrimary,
                     textAlign = TextAlign.Center,
                 )
+                // With nobody to talk to yet, the tagline's place says why, with Try again
+                // (canvas: New chat · can't reach the hub, no agent yet — app#92).
+                val agentsProblem = state.agentsProblem.takeIf { state.agentUnknown }
                 Text(
-                    text = state.agentTagline,
+                    text =
+                        when (agentsProblem) {
+                            AgentsProblem.Unreachable -> stringResource(Res.string.conversation_agents_unreachable)
+                            AgentsProblem.NoList -> stringResource(Res.string.conversation_agents_failed)
+                            null -> state.agentTagline
+                        },
                     style = type.body,
                     color = colors.textMuted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = HearthTheme.size.readingWidth),
                 )
+                if (agentsProblem != null) {
+                    SecondaryButton(
+                        text = stringResource(Res.string.conversation_try_again),
+                        onClick = { onAction(ChatSessionAction.RetryAgents) },
+                        icon = HearthIcon.Retry,
+                    )
+                }
                 // A chat starting secret says so under the greeting (canvas NewChatSecret).
                 if (secret) {
                     SecretMarker(modifier = Modifier.padding(top = HearthTheme.spacing.sm))
@@ -900,11 +921,18 @@ internal fun ConversationTopBar(
             if (state.agentAvatar.isNotEmpty()) {
                 Text(text = state.agentAvatar, style = type.glyphSm)
             }
-            // No chevron: a conversation is bound to one agent, so there is nothing to open.
-            Text(text = state.agentName, style = type.heading, color = colors.textPrimary)
+            // No chevron: a conversation is bound to one agent, so there is nothing to open. A new
+            // chat that couldn't find one has no name to show, so no title rather than a blank one.
+            if (state.agentName.isNotBlank()) {
+                Text(text = state.agentName, style = type.heading, color = colors.textPrimary)
+            }
         }
     }
 }
+
+/** A new chat that couldn't find anyone to talk to: nobody is chosen, and nothing exists yet. */
+private val ChatSessionUiState.agentUnknown: Boolean
+    get() = session == null && selectedAgentId == null
 
 /** What didn't happen, in the app's own words: never the exception's, which named the hub's host. */
 @Composable

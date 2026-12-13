@@ -539,10 +539,17 @@
     <string name="agent_picker_caption">A chat stays with the agent you start it with.</string>
     <string name="agent_picker_failed_title">The other agents didn’t load</string>
     <string name="agent_picker_failed_line">The hub answered but didn’t send the list. You can keep going with %1$s, or ask again.</string>
+    <string name="agent_picker_failed_unknown_line">The hub answered but didn’t send the list. Ask again in a moment.</string>
+    <string name="agent_picker_unreachable_title">Can’t reach your hub</string>
+    <string name="agent_picker_unreachable_line">Your agents live on the hub, so there’s nobody to pick until it’s back.</string>
+    <string name="agent_picker_unreachable_known_line">Can’t reach your hub right now. You can keep going with %1$s, or ask again.</string>
+    <string name="conversation_agents_unreachable">Can’t reach your hub, so your agents haven’t loaded.</string>
+    <string name="conversation_agents_failed">Your agents didn’t load. Try again in a moment.</string>
     <string name="agent_owner_built_in">built in</string>
     <string name="agent_owner_yours">yours</string>
     <string name="agent_owner_member">%1$s’s</string>
     <string name="conversation_composer_idle">Message the %1$s…</string>
+    <string name="conversation_composer_no_agent">Message your agent…</string>
     <string name="conversation_composer_waiting">Waiting for this answer to finish…</string>
     <string name="conversation_composer_leave">You can leave — the answer will wait for you</string>
     <string name="conversation_not_sent">Not sent</string>
