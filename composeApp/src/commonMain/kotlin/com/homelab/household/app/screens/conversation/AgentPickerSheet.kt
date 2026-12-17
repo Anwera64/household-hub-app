@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import com.homelab.household.app.components.AgentCard
 import com.homelab.household.app.components.AgentOwnerChip
 import com.homelab.household.app.components.SecondaryButton
@@ -27,13 +28,21 @@ import com.homelab.household.app.resources.agent_owner_yours
 import com.homelab.household.app.resources.agent_picker_caption
 import com.homelab.household.app.resources.agent_picker_failed_line
 import com.homelab.household.app.resources.agent_picker_failed_title
+import com.homelab.household.app.resources.agent_picker_failed_unknown_line
 import com.homelab.household.app.resources.agent_picker_title
+import com.homelab.household.app.resources.agent_picker_unreachable_known_line
+import com.homelab.household.app.resources.agent_picker_unreachable_line
+import com.homelab.household.app.resources.agent_picker_unreachable_title
 import com.homelab.household.app.resources.conversation_try_again
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.presentation.chatsession.AgentChoice
 import com.homelab.household.presentation.chatsession.AgentOwner
+import com.homelab.household.presentation.chatsession.AgentsProblem
 import org.jetbrains.compose.resources.stringResource
+
+/** The block that says the list didn't come, with its own Try again. */
+internal const val AGENT_PICKER_FAILED_TAG = "agent-picker-failed"
 
 /**
  * Who a new chat talks to: the catalogue's cards in a sheet that rises from under the thumb, with
@@ -41,14 +50,15 @@ import org.jetbrains.compose.resources.stringResource
  *
  * Nothing in it is dimmed — the list is only what can be picked. When the list did not come, the
  * chosen agent is still there and still works, and the sheet says so and offers to ask again
- * rather than blocking the chat.
+ * rather than blocking the chat. With nobody chosen ([currentAgentName] blank) it says only why,
+ * without naming anyone.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentPickerSheet(
     agents: List<AgentChoice>,
     selectedAgentId: String?,
-    failed: Boolean,
+    problem: AgentsProblem?,
     currentAgentName: String,
     onSelect: (String) -> Unit,
     onRetry: () -> Unit,
@@ -91,10 +101,12 @@ fun AgentPickerSheet(
                     onClick = { onSelect(agent.id) },
                 )
             }
-            if (failed) {
+            if (problem != null) {
                 item(key = "failed") {
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(AGENT_PICKER_FAILED_TAG),
                         shape = HearthShapes.bento,
                         color = colors.surfaceAlt,
                         border = BorderStroke(HearthTheme.size.hairline, colors.outlineSoft),
@@ -103,13 +115,14 @@ fun AgentPickerSheet(
                             modifier = Modifier.padding(spacing.lg),
                             verticalArrangement = Arrangement.spacedBy(spacing.md),
                         ) {
+                            val (title, line) = problemWords(problem, currentAgentName)
                             Text(
-                                stringResource(Res.string.agent_picker_failed_title),
+                                title,
                                 style = type.bodyStrong,
                                 color = colors.textPrimary,
                             )
                             Text(
-                                stringResource(Res.string.agent_picker_failed_line, currentAgentName),
+                                line,
                                 style = type.caption,
                                 color = colors.textMuted,
                             )
@@ -122,6 +135,35 @@ fun AgentPickerSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The failed block's title and line: why the list didn't come, naming the agent if there is one. */
+@Composable
+private fun problemWords(
+    problem: AgentsProblem,
+    currentAgentName: String,
+): Pair<String, String> {
+    val known = currentAgentName.isNotBlank()
+    return when (problem) {
+        AgentsProblem.Unreachable -> {
+            if (known) {
+                stringResource(Res.string.agent_picker_failed_title) to
+                    stringResource(Res.string.agent_picker_unreachable_known_line, currentAgentName)
+            } else {
+                stringResource(Res.string.agent_picker_unreachable_title) to
+                    stringResource(Res.string.agent_picker_unreachable_line)
+            }
+        }
+
+        AgentsProblem.NoList -> {
+            stringResource(Res.string.agent_picker_failed_title) to
+                if (known) {
+                    stringResource(Res.string.agent_picker_failed_line, currentAgentName)
+                } else {
+                    stringResource(Res.string.agent_picker_failed_unknown_line)
+                }
         }
     }
 }

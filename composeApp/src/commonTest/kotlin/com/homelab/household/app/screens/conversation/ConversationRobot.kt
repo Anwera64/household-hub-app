@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -49,13 +50,21 @@ import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.a11y_secret_off
 import com.homelab.household.app.resources.a11y_secret_on
 import com.homelab.household.app.resources.agent_owner_member
+import com.homelab.household.app.resources.agent_picker_failed_line
 import com.homelab.household.app.resources.agent_picker_failed_title
 import com.homelab.household.app.resources.agent_picker_title
+import com.homelab.household.app.resources.agent_picker_unreachable_known_line
+import com.homelab.household.app.resources.agent_picker_unreachable_line
+import com.homelab.household.app.resources.agent_picker_unreachable_title
 import com.homelab.household.app.resources.chat_looked_over
 import com.homelab.household.app.resources.chat_looked_over_nothing
 import com.homelab.household.app.resources.chat_looked_over_remembered
+import com.homelab.household.app.resources.conversation_agents_failed
+import com.homelab.household.app.resources.conversation_agents_unreachable
 import com.homelab.household.app.resources.conversation_change_agent
+import com.homelab.household.app.resources.conversation_composer_idle
 import com.homelab.household.app.resources.conversation_composer_leave
+import com.homelab.household.app.resources.conversation_composer_no_agent
 import com.homelab.household.app.resources.conversation_composer_secret
 import com.homelab.household.app.resources.conversation_composer_waiting
 import com.homelab.household.app.resources.conversation_failed_line
@@ -606,7 +615,51 @@ class ConversationRobot(
         node(name).performClick()
     }
 
-    suspend fun seesAgentsDidNotLoad() = seesText(getString(Res.string.agent_picker_failed_title))
+    suspend fun seesAgentsDidNotLoad(keepGoingWith: String) {
+        seesText(getString(Res.string.agent_picker_failed_title))
+        seesText(getString(Res.string.agent_picker_failed_line, keepGoingWith))
+    }
+
+    suspend fun seesThePickerSayTheHubCannotBeReached() {
+        seesText(getString(Res.string.agent_picker_unreachable_title))
+        seesText(getString(Res.string.agent_picker_unreachable_line))
+    }
+
+    suspend fun seesThePickerSayTheHubCannotBeReachedRightNow(keepGoingWith: String) {
+        seesText(getString(Res.string.agent_picker_failed_title))
+        seesText(getString(Res.string.agent_picker_unreachable_known_line, keepGoingWith))
+    }
+
+    /** The picker's own Try again: with no agent known, the new chat behind the sheet has one too. */
+    suspend fun tapsTryAgainInThePicker() {
+        test
+            .onNode(
+                hasText(getString(Res.string.conversation_try_again)) and
+                    hasAnyAncestor(hasTestTag(AGENT_PICKER_FAILED_TAG)),
+            ).performClick()
+    }
+
+    suspend fun seesTheAgentsCouldNotLoadBecauseTheHubIsUnreachable() =
+        seesText(getString(Res.string.conversation_agents_unreachable))
+
+    suspend fun seesTheAgentsDidNotLoadUnderTheGreeting() = seesText(getString(Res.string.conversation_agents_failed))
+
+    suspend fun seesTheNoAgentPlaceholder() {
+        test.onNodeWithText(getString(Res.string.conversation_composer_no_agent)).assertIsDisplayed()
+    }
+
+    /**
+     * No empty title, and no placeholder talking to nobody ("Message the …"). The avatar's empty
+     * circle and the empty message box are meant to be empty, so they don't count.
+     */
+    suspend fun seesNoBlankAgentName() {
+        val blank =
+            hasText("") and
+                !hasSetTextAction() and
+                !hasAnyAncestor(hasContentDescription(getString(Res.string.conversation_change_agent)))
+        test.onAllNodes(blank, useUnmergedTree = true).assertCountEquals(0)
+        node(getString(Res.string.conversation_composer_idle, "")).assertDoesNotExist()
+    }
 
     // ---- a card waiting on the member ----------------------------------------------------------
 

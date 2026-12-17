@@ -72,6 +72,15 @@ enum class LoadFailure {
     Failed,
 }
 
+/** Why the agents a new chat could talk to didn't load: the picker and the greeting say which. */
+enum class AgentsProblem {
+    /** The hub couldn't be reached, so nobody can be listed until it's back. */
+    Unreachable,
+
+    /** The hub answered but didn't send the list. */
+    NoList,
+}
+
 data class ChatSessionUiState(
     val isLoading: Boolean = false,
     val session: ConversationSession? = null,
@@ -129,10 +138,11 @@ data class ChatSessionUiState(
     /** The agent the first message will create the chat with. */
     val selectedAgentId: String? = null,
     /**
-     * The list could not be fetched. The chosen agent still answers — the picker says so in
-     * words and offers to ask again, rather than blocking the chat.
+     * Why the list could not be fetched, or null when it was. The chosen agent, if there is one,
+     * still answers — the picker says so in words and offers to ask again, rather than blocking the
+     * chat. With no agent known, the new chat says it too, under the greeting.
      */
-    val agentsFailed: Boolean = false,
+    val agentsProblem: AgentsProblem? = null,
     /**
      * Send was tapped while a card waits. Nothing was sent and nothing declined: the text stays in
      * the composer, and a line under it asks for the card to be answered first.
