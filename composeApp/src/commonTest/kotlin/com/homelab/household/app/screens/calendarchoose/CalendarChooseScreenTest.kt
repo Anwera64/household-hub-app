@@ -90,6 +90,95 @@ class CalendarChooseScreenTest {
         }
 
     @Test
+    fun `GIVEN a calendar that is on WHEN the member picks Shared THEN it shows as shared`() =
+        runScreenTest {
+            calendarChooseScreen(emmasAccount())
+
+            onCalendarChoose {
+                seesPrivate("Home")
+                shares("Home")
+                seesShared("Home")
+            }
+        }
+
+    @Test
+    fun `GIVEN Home shared WHEN Emma is done THEN the hub keeps Home shared and the list closes`() =
+        runScreenTest {
+            val hub = emmasAccount()
+            var done = false
+            calendarChooseScreen(hub, onDone = { done = true })
+
+            onCalendarChoose {
+                shares("Home")
+                isDone()
+            }
+
+            waitUntil(timeoutMillis = WAIT) { done }
+            assertEquals(listOf(true, false, false), hub.calendars.map { it.shared })
+        }
+
+    @Test
+    fun `GIVEN a calendar that is off WHEN the list is shown THEN it offers no Private or Shared choice`() =
+        runScreenTest {
+            calendarChooseScreen(
+                FakeMembersHub().apply {
+                    hasACalendar()
+                    hasCalendars(FakeCalendarSource("c1", "Home"), FakeCalendarSource("c2", "Work", picked = false))
+                },
+            )
+
+            onCalendarChoose {
+                seesTheSharingChoiceNamedAfter("Home")
+                isOfferedNoSharingFor("Work")
+            }
+        }
+
+    @Test
+    fun `GIVEN a read only calendar that is on WHEN the list is shown THEN it offers no Private or Shared choice`() =
+        runScreenTest {
+            calendarChooseContent(
+                ready().let { it.copy(calendars = it.calendars.map { c -> c.copy(picked = true) }) },
+                onAction = {},
+            )
+
+            onCalendarChoose { isOfferedNoSharingFor("Holidays in Spain") }
+        }
+
+    @Test
+    fun `GIVEN a calendar that is on WHEN the list is shown THEN its Private or Shared choice is named after it`() =
+        runScreenTest {
+            calendarChooseScreen(emmasAccount())
+
+            onCalendarChoose { seesTheSharingChoiceNamedAfter("Work") }
+        }
+
+    @Test
+    fun `GIVEN Work is shared WHEN Emma keeps it private THEN the list is asked to make Work private`() =
+        runScreenTest {
+            val actions = mutableListOf<CalendarChooseAction>()
+            calendarChooseContent(
+                ready().let {
+                    it.copy(
+                        calendars = it.calendars.map { c ->
+                            if (c.key ==
+                                "c2"
+                            ) {
+                                c.copy(shared = true)
+                            } else {
+                                c
+                            }
+                        },
+                    )
+                },
+                onAction = { actions += it },
+            )
+
+            onCalendarChoose { keepsPrivate("Work") }
+
+            assertEquals(listOf<CalendarChooseAction>(CalendarChooseAction.SetShared("c2", shared = false)), actions)
+        }
+
+    @Test
     fun `GIVEN work is read WHEN Emma turns it over THEN the list is asked to turn work over`() =
         runScreenTest {
             val actions = mutableListOf<CalendarChooseAction>()

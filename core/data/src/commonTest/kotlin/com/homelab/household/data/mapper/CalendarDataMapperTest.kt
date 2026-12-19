@@ -50,4 +50,14 @@ class CalendarDataMapperTest {
 
         assertEquals(CalendarSource(key = "c2", name = "Birthdays", writable = false, picked = true), source)
     }
+
+    @Test
+    fun `GIVEN a calendar the hub says is shared WHEN it is read THEN it is shared`() {
+        val source =
+            CalendarDataMapper.toDomain(
+                CalendarSourceDto(key = "c1", name = "Home", writable = true, picked = true, shared = true),
+            )
+
+        assertEquals(true, source.shared)
+    }
 }

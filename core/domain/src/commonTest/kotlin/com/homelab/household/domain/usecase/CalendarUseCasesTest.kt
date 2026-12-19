@@ -165,8 +165,23 @@ class CalendarUseCasesTest {
     fun `GIVEN the member ticks one calendar WHEN they save THEN the repository is told which and the saved list comes back`() =
         runTest {
             val saved = listOf(CalendarSource(key = "c1", name = "Home", writable = true, picked = true))
-            everySuspend { repository.pickCalendars(listOf("c1")) } returns saved
+            everySuspend { repository.pickCalendars(listOf("c1"), emptyList()) } returns saved
 
-            assertEquals(saved, PickCalendarsUseCaseImpl(repository)(listOf("c1")))
+            assertEquals(saved, PickCalendarsUseCaseImpl(repository)(listOf("c1"), shared = emptyList()))
+        }
+
+    @Test
+    fun `GIVEN calendars to read and share WHEN they are picked THEN the repository is told both`() =
+        runTest {
+            val saved =
+                listOf(
+                    CalendarSource(key = "c1", name = "Home", writable = true, picked = true),
+                    CalendarSource(key = "c2", name = "Work", writable = true, picked = true, shared = true),
+                )
+            everySuspend { repository.pickCalendars(listOf("c1", "c2"), listOf("c2")) } returns saved
+
+            PickCalendarsUseCaseImpl(repository)(listOf("c1", "c2"), shared = listOf("c2"))
+
+            verifySuspend(VerifyMode.exactly(1)) { repository.pickCalendars(listOf("c1", "c2"), listOf("c2")) }
         }
 }

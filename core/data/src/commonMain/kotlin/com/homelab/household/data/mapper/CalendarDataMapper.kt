@@ -35,7 +35,13 @@ object CalendarDataMapper {
         )
 
     fun toDomain(dto: CalendarSourceDto): CalendarSource =
-        CalendarSource(key = dto.key, name = dto.name, writable = dto.writable, picked = dto.picked)
+        CalendarSource(
+            key = dto.key,
+            name = dto.name,
+            writable = dto.writable,
+            picked = dto.picked,
+            shared = dto.shared,
+        )
 
     /** The hub writes its times in UTC, and not always with the zone on the end. */
     private fun zoned(stamp: String): String {

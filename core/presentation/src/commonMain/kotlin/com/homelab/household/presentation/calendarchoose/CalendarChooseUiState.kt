@@ -14,7 +14,8 @@ enum class CalendarChooseStatus {
 }
 
 /**
- * The account's [calendars] as the member is setting them, before Done saves them. [saving] while the
+ * The account's [calendars] as the member is setting them (each read or not, and private or shared),
+ * before Done saves them. [saving] while the
  * hub keeps the pick; [saveFailed] when it couldn't, with every switch left as the member set it.
  */
 data class CalendarChooseUiState(
