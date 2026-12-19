@@ -25,8 +25,14 @@ interface CalendarRepository {
     /** Every calendar of the connected account. Throws `NotFoundException` when none is connected. */
     suspend fun listCalendars(): List<CalendarSource>
 
-    /** Agents read only the calendars with these keys. Returns the list as the hub keeps it. */
-    suspend fun pickCalendars(keys: List<String>): List<CalendarSource>
+    /**
+     * Agents read only the calendars with these [keys], and the household sees those in [shared] (a
+     * subset of [keys]). Returns the list as the hub keeps it.
+     */
+    suspend fun pickCalendars(
+        keys: List<String>,
+        shared: List<String>,
+    ): List<CalendarSource>
 
     /**
      * Google's sign-in page for this member. The hub keeps the whole sign-in and sends the browser

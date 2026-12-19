@@ -166,14 +166,18 @@ class CalendarRepositoryTest {
         }
 
     @Test
-    fun `GIVEN two calendars ticked WHEN they are picked THEN their keys are sent and the saved list comes back`() =
+    fun `GIVEN two calendars ticked and one shared WHEN they are picked THEN both lists are sent and the saved list comes back`() =
         runTest {
             val remote = mock<CalendarRemoteDataSource>()
-            everySuspend { remote.putCalendarSources(CalendarSourcesPickDto(picked = listOf("c1", "c3"))) } returns
-                listOf(CalendarSourceDto(key = "c1", name = "Home", writable = true, picked = true))
+            everySuspend {
+                remote.putCalendarSources(CalendarSourcesPickDto(picked = listOf("c1", "c3"), shared = listOf("c1")))
+            } returns listOf(CalendarSourceDto(key = "c1", name = "Home", writable = true, picked = true, shared = true))
 
-            val saved = repository(remote).pickCalendars(listOf("c1", "c3"))
+            val saved = repository(remote).pickCalendars(listOf("c1", "c3"), shared = listOf("c1"))
 
-            assertEquals(listOf(CalendarSource(key = "c1", name = "Home", writable = true, picked = true)), saved)
+            assertEquals(
+                listOf(CalendarSource(key = "c1", name = "Home", writable = true, picked = true, shared = true)),
+                saved,
+            )
         }
 }
