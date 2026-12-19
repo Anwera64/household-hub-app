@@ -91,14 +91,14 @@ class CalendarChooseViewModelTest {
             viewModel.onAction(CalendarChooseAction.Toggle("c2"))
 
             assertEquals(false, viewModel.uiState.value.calendars.first { it.key == "c2" }.picked)
-            verifySuspend(VerifyMode.not) { pickCalendars(any()) }
+            verifySuspend(VerifyMode.not) { pickCalendars(any(), any()) }
         }
 
     @Test
     fun `GIVEN work turned off WHEN the member is done THEN the hub reads home only and the list closes`() =
         runTest(testDispatcher) {
             everySuspend { getCalendars() } returns listOf(home, work, holidays)
-            everySuspend { pickCalendars(listOf("c1")) } returns listOf(home, work.copy(picked = false), holidays)
+            everySuspend { pickCalendars(listOf("c1"), emptyList()) } returns listOf(home, work.copy(picked = false), holidays)
             val viewModel = opened()
             advanceUntilIdle()
             viewModel.onAction(CalendarChooseAction.Toggle("c2"))
@@ -107,7 +107,7 @@ class CalendarChooseViewModelTest {
                 viewModel.onAction(CalendarChooseAction.Done)
                 assertEquals(CalendarChooseEvent.Done, awaitItem())
             }
-            verifySuspend { pickCalendars(listOf("c1")) }
+            verifySuspend { pickCalendars(listOf("c1"), emptyList()) }
         }
 
     @Test
@@ -121,14 +121,14 @@ class CalendarChooseViewModelTest {
                 viewModel.onAction(CalendarChooseAction.Done)
                 assertEquals(CalendarChooseEvent.Done, awaitItem())
             }
-            verifySuspend(VerifyMode.not) { pickCalendars(any()) }
+            verifySuspend(VerifyMode.not) { pickCalendars(any(), any()) }
         }
 
     @Test
     fun `GIVEN the hub can't save WHEN the member is done THEN the switches stay as set and it says so`() =
         runTest(testDispatcher) {
             everySuspend { getCalendars() } returns listOf(home, work, holidays)
-            everySuspend { pickCalendars(any()) } throws ServerOfflineException()
+            everySuspend { pickCalendars(any(), any()) } throws ServerOfflineException()
             val viewModel = opened()
             advanceUntilIdle()
             viewModel.onAction(CalendarChooseAction.Toggle("c3"))
@@ -151,6 +151,48 @@ class CalendarChooseViewModelTest {
                 viewModel.onAction(CalendarChooseAction.Back)
                 assertEquals(CalendarChooseEvent.Back, awaitItem())
             }
-            verifySuspend(VerifyMode.not) { pickCalendars(any()) }
+            verifySuspend(VerifyMode.not) { pickCalendars(any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN a calendar that is read WHEN it is set to Shared THEN it shows as shared`() =
+        runTest(testDispatcher) {
+            everySuspend { getCalendars() } returns listOf(home, work, holidays)
+            val viewModel = opened()
+            advanceUntilIdle()
+
+            viewModel.onAction(CalendarChooseAction.SetShared("c1", shared = true))
+
+            assertEquals(true, viewModel.uiState.value.calendars.first { it.key == "c1" }.shared)
+        }
+
+    @Test
+    fun `GIVEN a shared calendar WHEN it is turned off THEN it is private again`() =
+        runTest(testDispatcher) {
+            everySuspend { getCalendars() } returns listOf(home, work.copy(shared = true), holidays)
+            val viewModel = opened()
+            advanceUntilIdle()
+
+            viewModel.onAction(CalendarChooseAction.Toggle("c2"))
+
+            val turnedOff = viewModel.uiState.value.calendars.first { it.key == "c2" }
+            assertEquals(false to false, turnedOff.picked to turnedOff.shared)
+        }
+
+    @Test
+    fun `GIVEN only the sharing changed WHEN Done is tapped THEN the hub is told which calendars are shared`() =
+        runTest(testDispatcher) {
+            everySuspend { getCalendars() } returns listOf(home, work, holidays)
+            everySuspend { pickCalendars(listOf("c1", "c2"), listOf("c2")) } returns
+                listOf(home, work.copy(shared = true), holidays)
+            val viewModel = opened()
+            advanceUntilIdle()
+            viewModel.onAction(CalendarChooseAction.SetShared("c2", shared = true))
+
+            viewModel.events.test {
+                viewModel.onAction(CalendarChooseAction.Done)
+                assertEquals(CalendarChooseEvent.Done, awaitItem())
+            }
+            verifySuspend { pickCalendars(listOf("c1", "c2"), listOf("c2")) }
         }
 }
