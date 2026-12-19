@@ -98,7 +98,8 @@ class CalendarChooseViewModelTest {
     fun `GIVEN work turned off WHEN the member is done THEN the hub reads home only and the list closes`() =
         runTest(testDispatcher) {
             everySuspend { getCalendars() } returns listOf(home, work, holidays)
-            everySuspend { pickCalendars(listOf("c1"), emptyList()) } returns listOf(home, work.copy(picked = false), holidays)
+            everySuspend { pickCalendars(listOf("c1"), emptyList()) } returns
+                listOf(home, work.copy(picked = false), holidays)
             val viewModel = opened()
             advanceUntilIdle()
             viewModel.onAction(CalendarChooseAction.Toggle("c2"))

@@ -5,7 +5,10 @@ import com.homelab.household.domain.model.CalendarSource
 import com.homelab.household.presentation.calendarchoose.CalendarChooseStatus
 import com.homelab.household.presentation.calendarchoose.CalendarChooseUiState
 
-/** Choosing calendars, in each state worth drawing (canvas: CalPickA, CalPickLoading, CalPickFailed). */
+/**
+ * Choosing calendars, in each state worth drawing (canvas: CalPickA, CalPickLoading, CalPickFailed,
+ * and Your calendars · Private or Shared with Work and Family shared).
+ */
 class CalendarChooseUiStateProvider : PreviewParameterProvider<CalendarChooseUiState> {
     private val ready =
         CalendarChooseUiState(
@@ -13,8 +16,8 @@ class CalendarChooseUiStateProvider : PreviewParameterProvider<CalendarChooseUiS
             calendars =
                 listOf(
                     CalendarSource(key = "c1", name = "Home", writable = true, picked = true),
-                    CalendarSource(key = "c2", name = "Work", writable = true, picked = true),
-                    CalendarSource(key = "c3", name = "Family", writable = true, picked = true),
+                    CalendarSource(key = "c2", name = "Work", writable = true, picked = true, shared = true),
+                    CalendarSource(key = "c3", name = "Family", writable = true, picked = true, shared = true),
                     CalendarSource(key = "c4", name = "Holidays in Spain", writable = false, picked = false),
                 ),
         )

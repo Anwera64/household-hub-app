@@ -171,7 +171,8 @@ class CalendarRepositoryTest {
             val remote = mock<CalendarRemoteDataSource>()
             everySuspend {
                 remote.putCalendarSources(CalendarSourcesPickDto(picked = listOf("c1", "c3"), shared = listOf("c1")))
-            } returns listOf(CalendarSourceDto(key = "c1", name = "Home", writable = true, picked = true, shared = true))
+            } returns
+                listOf(CalendarSourceDto(key = "c1", name = "Home", writable = true, picked = true, shared = true))
 
             val saved = repository(remote).pickCalendars(listOf("c1", "c3"), shared = listOf("c1"))
 

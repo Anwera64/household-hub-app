@@ -338,7 +338,9 @@ class KtorCalendarRemoteDataSourceTest {
             val engine = MockEngine { respondJson("""{"detail":"Unknown calendar"}""", HttpStatusCode.BadRequest) }
 
             assertFailsWith<UpstreamGatewayException> {
-                dataSource(engine).putCalendarSources(CalendarSourcesPickDto(picked = listOf("nope"), shared = emptyList()))
+                dataSource(
+                    engine,
+                ).putCalendarSources(CalendarSourcesPickDto(picked = listOf("nope"), shared = emptyList()))
             }
         }
 }
