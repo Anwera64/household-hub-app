@@ -37,8 +37,13 @@ class CalendarRepositoryImpl(
     override suspend fun listCalendars(): List<CalendarSource> =
         remote.getCalendarSources().map(CalendarDataMapper::toDomain)
 
-    override suspend fun pickCalendars(keys: List<String>): List<CalendarSource> =
-        remote.putCalendarSources(CalendarSourcesPickDto(picked = keys)).map(CalendarDataMapper::toDomain)
+    override suspend fun pickCalendars(
+        keys: List<String>,
+        shared: List<String>,
+    ): List<CalendarSource> =
+        remote
+            .putCalendarSources(CalendarSourcesPickDto(picked = keys, shared = shared))
+            .map(CalendarDataMapper::toDomain)
 
     override suspend fun startGoogleSignIn(): String = remote.startGoogleSignIn()
 }

@@ -3,9 +3,12 @@ package com.homelab.household.app.screens.calendarchoose
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -18,9 +21,12 @@ import com.homelab.household.app.resources.calendar_choose_count
 import com.homelab.household.app.resources.calendar_choose_done
 import com.homelab.household.app.resources.calendar_choose_editable
 import com.homelab.household.app.resources.calendar_choose_failed
+import com.homelab.household.app.resources.calendar_choose_private
 import com.homelab.household.app.resources.calendar_choose_read_only_note
 import com.homelab.household.app.resources.calendar_choose_save_failed
+import com.homelab.household.app.resources.calendar_choose_shared
 import com.homelab.household.app.resources.calendar_choose_try_again
+import com.homelab.household.app.resources.calendar_choose_who_sees
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.TestApp
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
@@ -61,6 +67,50 @@ class CalendarChooseRobot(
     fun turnsOver(calendar: String) {
         waitFor(switchFor(calendar))
         test.onNode(switchFor(calendar)).performScrollTo().performClick()
+    }
+
+    /** The Private / Shared choice under [calendar], which a screen reader names after it. */
+    private suspend fun sharingFor(calendar: String): SemanticsMatcher =
+        hasContentDescription(getString(Res.string.calendar_choose_who_sees, calendar))
+
+    private suspend fun sharingOption(
+        calendar: String,
+        option: String,
+    ): SemanticsMatcher = hasText(option) and hasAnyAncestor(sharingFor(calendar))
+
+    private suspend fun picks(
+        calendar: String,
+        option: String,
+    ) {
+        val matcher = sharingOption(calendar, option)
+        waitFor(matcher)
+        test.onNode(matcher).performScrollTo().performClick()
+    }
+
+    private suspend fun seesChosen(
+        calendar: String,
+        option: String,
+    ) {
+        val matcher = sharingOption(calendar, option)
+        waitFor(matcher)
+        test.onNode(matcher).assertIsSelected()
+    }
+
+    suspend fun shares(calendar: String) = picks(calendar, getString(Res.string.calendar_choose_shared))
+
+    suspend fun keepsPrivate(calendar: String) = picks(calendar, getString(Res.string.calendar_choose_private))
+
+    suspend fun seesShared(calendar: String) = seesChosen(calendar, getString(Res.string.calendar_choose_shared))
+
+    suspend fun seesPrivate(calendar: String) = seesChosen(calendar, getString(Res.string.calendar_choose_private))
+
+    suspend fun seesTheSharingChoiceNamedAfter(calendar: String) {
+        waitFor(sharingFor(calendar))
+    }
+
+    suspend fun isOfferedNoSharingFor(calendar: String) {
+        waitFor(switchFor(calendar))
+        test.onAllNodes(sharingFor(calendar)).assertCountEquals(0)
     }
 
     suspend fun seesHowManyAreOn(

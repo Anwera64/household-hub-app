@@ -16,8 +16,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Which of the account's calendars agents read (#252). Switches change only the screen; Done saves
- * them all at once, and says nothing to the hub when nothing changed.
+ * Which of the account's calendars agents read (#252), and which of those the household sees (#101).
+ * Switches and the Private / Shared choice change only the screen; Done saves them all at once, and
+ * says nothing to the hub when nothing changed.
  */
 class CalendarChooseViewModel(
     private val getCalendars: GetCalendarSourcesUseCase,
@@ -40,6 +41,7 @@ class CalendarChooseViewModel(
         when (action) {
             CalendarChooseAction.Back -> _events.trySend(CalendarChooseEvent.Back)
             is CalendarChooseAction.Toggle -> toggle(action.key)
+            is CalendarChooseAction.SetShared -> setShared(action.key, action.shared)
             CalendarChooseAction.Done -> done()
             CalendarChooseAction.Retry -> load()
         }
@@ -58,10 +60,22 @@ class CalendarChooseViewModel(
         }
     }
 
-    private fun toggle(key: String) {
+    /** Turning a calendar off makes it private again, as the hub does: turning it back on never shares it. */
+    private fun toggle(key: String) =
+        change(key) { if (it.picked) it.copy(picked = false, shared = false) else it.copy(picked = true) }
+
+    private fun setShared(
+        key: String,
+        shared: Boolean,
+    ) = change(key) { it.copy(shared = shared) }
+
+    private fun change(
+        key: String,
+        edit: (CalendarSource) -> CalendarSource,
+    ) {
         _uiState.update { state ->
             state.copy(
-                calendars = state.calendars.map { if (it.key == key) it.copy(picked = !it.picked) else it },
+                calendars = state.calendars.map { if (it.key == key) edit(it) else it },
                 saveFailed = false,
             )
         }
@@ -76,7 +90,12 @@ class CalendarChooseViewModel(
         }
         _uiState.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
-            runCatchingSafe { pickCalendars(state.calendars.filter { it.picked }.map { it.key }) }.fold(
+            runCatchingSafe {
+                pickCalendars(
+                    state.calendars.filter { it.picked }.map { it.key },
+                    state.calendars.filter { it.shared }.map { it.key },
+                )
+            }.fold(
                 onSuccess = { saved ->
                     kept = saved
                     _uiState.update { it.copy(saving = false, calendars = saved) }

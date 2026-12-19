@@ -308,7 +308,7 @@ class KtorCalendarRemoteDataSourceTest {
         }
 
     @Test
-    fun `GIVEN two calendars ticked WHEN they are saved THEN the keys are put and the whole list comes back`() =
+    fun `GIVEN calendars to read and share WHEN they are saved THEN the hub is sent both lists`() =
         runTest {
             var method: HttpMethod? = null
             var path: String? = null
@@ -321,11 +321,14 @@ class KtorCalendarRemoteDataSourceTest {
                     respondJson(sourcesJson)
                 }
 
-            val sources = dataSource(engine).putCalendarSources(CalendarSourcesPickDto(picked = listOf("c1", "c3")))
+            val sources =
+                dataSource(engine).putCalendarSources(
+                    CalendarSourcesPickDto(picked = listOf("c1", "c3"), shared = listOf("c3")),
+                )
 
             assertEquals(HttpMethod.Put, method)
             assertEquals("/api/v1/integrations/calendars/me/sources", path)
-            assertSameJson("""{"picked":["c1","c3"]}""", body)
+            assertSameJson("""{"picked":["c1","c3"],"shared":["c3"]}""", body)
             assertEquals(2, sources.size)
         }
 
@@ -335,7 +338,9 @@ class KtorCalendarRemoteDataSourceTest {
             val engine = MockEngine { respondJson("""{"detail":"Unknown calendar"}""", HttpStatusCode.BadRequest) }
 
             assertFailsWith<UpstreamGatewayException> {
-                dataSource(engine).putCalendarSources(CalendarSourcesPickDto(picked = listOf("nope")))
+                dataSource(
+                    engine,
+                ).putCalendarSources(CalendarSourcesPickDto(picked = listOf("nope"), shared = emptyList()))
             }
         }
 }

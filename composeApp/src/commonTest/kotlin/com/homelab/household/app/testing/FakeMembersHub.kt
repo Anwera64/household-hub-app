@@ -34,12 +34,13 @@ class FakeMembersHub {
         )
     private var calendar: String? = null
 
-    /** One calendar of Emma's account as the hub lists it, and whether agents read it. */
+    /** One calendar of Emma's account as the hub lists it, whether agents read it, and whether it is shared. */
     data class FakeCalendarSource(
         val key: String,
         val name: String,
         val writable: Boolean = true,
         val picked: Boolean = true,
+        val shared: Boolean = false,
     )
 
     /** The calendars of Emma's account, as the hub keeps them. */
@@ -142,10 +143,15 @@ class FakeMembersHub {
                 path == "/api/v1/integrations/calendars/me/sources" && request.method == HttpMethod.Put -> {
                     if (!savesCalendars) return@MockEngine respond("", HttpStatusCode.ServiceUnavailable)
                     val body = (request.body as TextContent).text
-                    val picked = Regex("\"([^\"]+)\"").findAll(body.substringAfter("[").substringBefore("]"))
-                        .map { it.groupValues[1] }
-                        .toSet()
-                    calendars = calendars.map { it.copy(picked = it.key in picked) }
+
+                    fun keys(field: String) =
+                        Regex("\"([^\"]+)\"")
+                            .findAll(body.substringAfter("\"$field\":[", "").substringBefore("]"))
+                            .map { it.groupValues[1] }
+                            .toSet()
+                    val picked = keys("picked")
+                    val shared = keys("shared")
+                    calendars = calendars.map { it.copy(picked = it.key in picked, shared = it.key in shared) }
                     json(calendarsJson())
                 }
 
@@ -274,7 +280,7 @@ class FakeMembersHub {
 
     private fun calendarsJson() =
         calendars.joinToString(prefix = "[", postfix = "]") {
-            """{"key":"${it.key}","name":"${it.name}","writable":${it.writable},"picked":${it.picked}}"""
+            """{"key":"${it.key}","name":"${it.name}","writable":${it.writable},"picked":${it.picked},"shared":${it.shared}}"""
         }
 
     /** Emma's Google calendar, whose sign-in Google no longer accepts. */

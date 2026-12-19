@@ -7,6 +7,8 @@ import com.homelab.household.domain.usecase.PickCalendarsUseCase
 class PickCalendarsUseCaseImpl(
     private val calendarRepository: CalendarRepository,
 ) : PickCalendarsUseCase {
-    override suspend operator fun invoke(keys: List<String>): List<CalendarSource> =
-        calendarRepository.pickCalendars(keys)
+    override suspend operator fun invoke(
+        keys: List<String>,
+        shared: List<String>,
+    ): List<CalendarSource> = calendarRepository.pickCalendars(keys, shared)
 }

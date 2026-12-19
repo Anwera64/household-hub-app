@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.homelab.household.app.components.BentoCard
 import com.homelab.household.app.components.HearthScaffold
+import com.homelab.household.app.components.HearthSegmented
 import com.homelab.household.app.components.HearthSwitch
 import com.homelab.household.app.components.HearthTopBar
 import com.homelab.household.app.components.PrimaryButton
@@ -36,13 +37,16 @@ import com.homelab.household.app.resources.calendar_choose_failed
 import com.homelab.household.app.resources.calendar_choose_failed_detail
 import com.homelab.household.app.resources.calendar_choose_intro
 import com.homelab.household.app.resources.calendar_choose_loading
+import com.homelab.household.app.resources.calendar_choose_private
 import com.homelab.household.app.resources.calendar_choose_read_only
 import com.homelab.household.app.resources.calendar_choose_read_only_note
 import com.homelab.household.app.resources.calendar_choose_row_read_only
 import com.homelab.household.app.resources.calendar_choose_save_failed
 import com.homelab.household.app.resources.calendar_choose_saving
+import com.homelab.household.app.resources.calendar_choose_shared
 import com.homelab.household.app.resources.calendar_choose_title
 import com.homelab.household.app.resources.calendar_choose_try_again
+import com.homelab.household.app.resources.calendar_choose_who_sees
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
@@ -55,7 +59,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The account's calendars, each with a switch (canvas: CalPickA): the ones agents may edit, then the
  * read-only ones with a lock. Rows show only a calendar's name — the hub knows whether a calendar can
- * be written to, not who owns it. While asking the account it shows bare rows (CalPickLoading); when
+ * be written to, not who owns it. A calendar that is on and can be edited gets a Private / Shared
+ * choice under its name (canvas: Your calendars · Private or Shared, #101). While asking the account it shows bare rows (CalPickLoading); when
  * the account doesn't answer, a card that says nothing changed (CalPickFailed).
  *
  * Stateless — [CalendarChooseScreen] owns the ViewModel.
@@ -202,9 +207,35 @@ private fun Group(
     }
 }
 
-/** One calendar and its switch. A read-only one carries a lock and says so under its name. */
+/**
+ * One calendar and its switch (canvas: CalendarChooseRow). A read-only one carries a lock and says so
+ * under its name. One that is on and can be edited gets the Private / Shared choice under it, with no
+ * visible label: a screen reader names it after the calendar.
+ */
 @Composable
 private fun CalendarRow(
+    calendar: CalendarSource,
+    onAction: (CalendarChooseAction) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(HearthTheme.spacing.sm)) {
+        CalendarLine(calendar = calendar, onAction = onAction)
+        if (calendar.picked && calendar.writable) {
+            HearthSegmented(
+                options =
+                    listOf(
+                        false to stringResource(Res.string.calendar_choose_private),
+                        true to stringResource(Res.string.calendar_choose_shared),
+                    ),
+                chosen = calendar.shared,
+                onChoose = { onAction(CalendarChooseAction.SetShared(calendar.key, shared = it)) },
+                label = stringResource(Res.string.calendar_choose_who_sees, calendar.name),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CalendarLine(
     calendar: CalendarSource,
     onAction: (CalendarChooseAction) -> Unit,
 ) {
