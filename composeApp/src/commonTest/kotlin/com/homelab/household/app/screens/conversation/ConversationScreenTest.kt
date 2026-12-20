@@ -1252,6 +1252,96 @@ class ConversationScreenTest {
             assertEquals(listOf<ChatSessionAction>(ChatSessionAction.UndoAutomatic), actions)
         }
 
+    // ---- an event's own notes on its card (app#106, canvas: CardNotes) ------
+
+    @Test
+    fun `GIVEN an add with short notes WHEN drawn THEN the card shows them without More`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("Approving an add with notes"))
+
+            onConversation {
+                seesTheNotesHeading()
+                seesWords("We bring the dessert. Marta is allergic to nuts.")
+                doesNotSeeMore()
+            }
+        }
+
+    @Test
+    fun `GIVEN an add with long notes WHEN More is tapped THEN the card shows all of them`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("Approving an add with long notes"))
+
+            onConversation {
+                seesTheNotesCutShort("Panel: Prof. Ferrer")
+                tapsMore()
+
+                seesTheNotesWhole("Panel: Prof. Ferrer")
+                seesLess()
+            }
+        }
+
+    @Test
+    fun `GIVEN long notes open on a card WHEN Less is tapped THEN the card shows their first lines again`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("Approving an add with long notes"))
+
+            onConversation {
+                tapsMore()
+                tapsLess()
+
+                seesTheNotesCutShort("Panel: Prof. Ferrer")
+                seesMore()
+            }
+        }
+
+    @Test
+    fun `GIVEN a change that clears the notes WHEN drawn THEN the card says so`() =
+        runComposeUiTest {
+            conversationScreen(stateNamed("A change that clears the notes"))
+
+            onConversation {
+                seesTheNotesWillBeRemoved()
+                doesNotSeeTheNotesHeading()
+            }
+        }
+
+    @Test
+    fun `GIVEN only the dates of a change switched WHEN approved THEN notes ending in a blank line go back as they came`() =
+        runComposeUiTest {
+            val decided = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Changing one date with notes"), onAction = { decided += it })
+
+            onConversation {
+                seesWords("Liam brings the bread. Table for four if Marta comes.")
+                picksThisAndFollowing(scrolling = true)
+                tapsApprove()
+            }
+
+            val sent = decided.editedDecision() as ProposalDetails.CalendarEvent
+            assertEquals(EventScope.ThisAndFollowing, sent.scope)
+            assertEquals("Liam brings the bread. Table for four if Marta comes.\n\n", sent.notes)
+        }
+
+    @Test
+    fun `GIVEN a card being edited WHEN the notes are changed THEN they are marked and Approve with changes sends them`() =
+        runComposeUiTest {
+            val decided = mutableListOf<ChatSessionAction>()
+            conversationScreen(stateNamed("Approving an add with notes"), onAction = { decided += it })
+
+            onConversation {
+                tapsEdit()
+                rewritesTheNotes(from = "We bring the dessert. Marta is allergic to nuts.", to = "We bring the cheese.")
+
+                seesTheNotesMarkedChanged()
+                tapsApproveWithChanges(scrolling = true)
+            }
+
+            val sent = decided.editedDecision() as ProposalDetails.CalendarEvent
+            assertEquals("We bring the cheese.", sent.notes)
+            assertNull(sent.title)
+            assertNull(sent.start)
+        }
+
     // ---- edit before approving (slice 4, PR 4) -------------------------------
 
     private fun ComposeUiTest.editing(decided: MutableList<ChatSessionAction>) =

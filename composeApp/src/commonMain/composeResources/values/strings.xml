@@ -715,6 +715,12 @@
     <string name="tool_card_field_ends">Ends</string>
     <!-- An event's own notes, in a card's Edit view; can be left empty. -->
     <string name="tool_card_field_notes">Notes</string>
+    <!-- An event's own notes on an approval card (canvas: CardNotes): a small heading over them, More and Less for
+         notes longer than three lines, and what a change that clears them says instead. -->
+    <string name="tool_card_notes">Notes</string>
+    <string name="tool_card_notes_more">More</string>
+    <string name="tool_card_notes_less">Less</string>
+    <string name="tool_card_notes_removed">The event’s notes will be removed.</string>
     <string name="tool_card_field_empty">This can’t be empty</string>
     <!-- The Repeat and Ends fields in a card's Edit view (canvas: RepeatEdit, RepeatEndsPicker, RepeatEndsAfter). -->
     <string name="tool_card_repeat_none">None</string>

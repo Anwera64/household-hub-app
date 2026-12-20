@@ -216,7 +216,13 @@ class ProposalEditTest {
 
         assertEquals(setOf(EditField.Notes), edit.changed)
         assertEquals(
-            ProposalDetails.CalendarEvent(title = null, start = null, end = null, allDay = false, notes = "We bring the cheese."),
+            ProposalDetails.CalendarEvent(
+                title = null,
+                start = null,
+                end = null,
+                allDay = false,
+                notes = "We bring the cheese.",
+            ),
             edit.edited,
         )
     }
@@ -249,7 +255,11 @@ class ProposalEditTest {
 
         assertEquals(
             "We bring the cheese.",
-            (proposal.withEdit(event(null, title = null).copy(notes = "We bring the cheese.")) as ProposalDetails.CalendarEvent)
+            (
+                proposal.withEdit(
+                    event(null, title = null).copy(notes = "We bring the cheese."),
+                ) as ProposalDetails.CalendarEvent
+            )
                 .notes,
         )
         assertEquals(

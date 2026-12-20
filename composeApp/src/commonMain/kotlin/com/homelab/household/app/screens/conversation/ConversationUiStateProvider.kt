@@ -618,6 +618,131 @@ class ConversationUiStateProvider : PreviewParameterProvider<ChatSessionUiState>
                         ),
                     turnState = TurnState.AwaitingApproval,
                 ),
+            // Canvas: CardNotes, short. The event's own notes under a small heading, whole: they fit in three lines.
+            "Approving an add with notes" to
+                agent.copy(
+                    messages =
+                        listOf(
+                            said(
+                                "m-1",
+                                "Put dinner with Marta in for Saturday at 8, and note the dessert and her nut allergy",
+                                MessageRole.USER,
+                            ),
+                            said(
+                                "m-2",
+                                "Saturday evening is free for both of you. I can add it now.",
+                                MessageRole.ASSISTANT,
+                                parts =
+                                    listOf(
+                                        AnswerPart.Text("Saturday evening is free for both of you. I can add it now."),
+                                        AnswerPart.Proposal(
+                                            toolCallId = "c-1",
+                                            tool = "calendar_write",
+                                            action = ToolAction.Create,
+                                            details = dinnerWithNotes(
+                                                title = "Dinner with Marta",
+                                                start = EventMoment(2027, 1, 9, hour = 20, minute = 0),
+                                                notes = "We bring the dessert. Marta is allergic to nuts.",
+                                            ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    turnState = TurnState.AwaitingApproval,
+                ),
+            // Canvas: CardNotes, closed and open. Three lines, then More, which opens the rest in the card.
+            "Approving an add with long notes" to
+                agent.copy(
+                    messages =
+                        listOf(
+                            said(
+                                "m-1",
+                                "Put the jury in for Monday at 9, with what I just pasted as its notes",
+                                MessageRole.USER,
+                            ),
+                            said(
+                                "m-2",
+                                "Monday morning is free. I can add it now.",
+                                MessageRole.ASSISTANT,
+                                parts =
+                                    listOf(
+                                        AnswerPart.Text("Monday morning is free. I can add it now."),
+                                        AnswerPart.Proposal(
+                                            toolCallId = "c-1",
+                                            tool = "calendar_write",
+                                            action = ToolAction.Create,
+                                            details = ProposalDetails.CalendarEvent(
+                                                title = "Studio jury",
+                                                start = EventMoment(2027, 1, 11, hour = 9, minute = 0),
+                                                end = EventMoment(2027, 1, 11, hour = 13, minute = 0),
+                                                allDay = false,
+                                                calendarName = "Work",
+                                                notes = JURY_NOTES,
+                                            ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    turnState = TurnState.AwaitingApproval,
+                ),
+            // Canvas: CardNotes under the repeat line. The hub sent the notes ending in a blank line: shown trimmed, kept whole.
+            "Changing one date with notes" to
+                agent.copy(
+                    messages =
+                        listOf(
+                            said("m-1", "Move tonight’s dinner to 8", MessageRole.USER),
+                            said(
+                                "m-2",
+                                "I’ll move tonight’s to 20:00.",
+                                MessageRole.ASSISTANT,
+                                parts =
+                                    listOf(
+                                        AnswerPart.Text("I’ll move tonight’s to 20:00."),
+                                        AnswerPart.Proposal(
+                                            toolCallId = "c-1",
+                                            tool = "calendar_write",
+                                            action = ToolAction.Update,
+                                            details = dinnerWithNotes(
+                                                title = "Dinner together",
+                                                start = EventMoment(2027, 1, 7, hour = 20, minute = 0),
+                                                notes = "Liam brings the bread. Table for four if Marta comes.\n\n",
+                                                weekly = true,
+                                            ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    turnState = TurnState.AwaitingApproval,
+                ),
+            // Canvas: CardNotes, cleared. The old notes aren't sent, so the card says they go, without the heading.
+            "A change that clears the notes" to
+                agent.copy(
+                    messages =
+                        listOf(
+                            said("m-1", "Take the notes off tonight’s dinner", MessageRole.USER),
+                            said(
+                                "m-2",
+                                "I’ll clear them, for tonight only.",
+                                MessageRole.ASSISTANT,
+                                parts =
+                                    listOf(
+                                        AnswerPart.Text("I’ll clear them, for tonight only."),
+                                        AnswerPart.Proposal(
+                                            toolCallId = "c-1",
+                                            tool = "calendar_write",
+                                            action = ToolAction.Update,
+                                            details = dinnerWithNotes(
+                                                title = "Dinner together",
+                                                start = EventMoment(2027, 1, 7, hour = 19, minute = 30),
+                                                notes = "",
+                                                weekly = true,
+                                            ),
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    turnState = TurnState.AwaitingApproval,
+                ),
             // The turn carried on: one write done, the other declined, both on their record lines.
             "Approved and declined" to
                 agent.copy(
@@ -1074,3 +1199,29 @@ private fun gym(
     repeat = EventRepeat(RepeatEvery.Week, weekdays = listOf(1, 3), until = EventMoment(2026, 12, 24)),
     scope = scope,
 )
+
+/** Dinner on the Family calendar with its own [notes]; [weekly] makes it one date of an every-Thursday series. */
+private fun dinnerWithNotes(
+    title: String,
+    start: EventMoment,
+    notes: String,
+    weekly: Boolean = false,
+) = ProposalDetails.CalendarEvent(
+    title = title,
+    start = start,
+    end = start.copy(hour = start.hour?.plus(2)),
+    allDay = false,
+    repeat = if (weekly) EventRepeat(RepeatEvery.Week, weekdays = listOf(3)) else null,
+    scope = if (weekly) EventScope.OnlyThis else null,
+    calendarName = "Family",
+    notes = notes,
+)
+
+/** Notes pasted in from an email: far more than three lines. */
+private const val JURY_NOTES =
+    "Panel: Prof. Ferrer, Prof. Vidal and a critic from the city planning office.\n" +
+        "Bring four A1 boards, the model in its box and the USB stick with the plans.\n" +
+        "Set up from 08:30 in room 2.3. Coffee is on us.\n" +
+        "Parking is closed on Mondays, so come by bus or bike.\n" +
+        "Each student has ten minutes, then five for questions.\n" +
+        "Call Núria on 612 345 678 if the boards aren't printed by Friday."

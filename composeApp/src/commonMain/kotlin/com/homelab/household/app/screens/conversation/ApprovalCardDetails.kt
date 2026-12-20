@@ -14,6 +14,10 @@ import com.homelab.household.domain.model.ToolAction
  * [preview], how an event [repeat]s, and, for one date of a repeating event, which dates the agent
  * took the change to be for: the [scope] the card's switch starts on, and the [calendar] it is on or
  * goes to (canvas: CalLabelA). Anything the model left out is simply not shown.
+ *
+ * An add or a change also shows the event's own [notes] (canvas: CardNotes), trimmed for the screen
+ * only: what is sent back is what the hub sent. [notesRemoved] is a change that clears them, which
+ * says so instead, since the hub doesn't send the old ones. A removal shows neither.
  */
 data class ApprovalCardDetails(
     val title: String?,
@@ -22,6 +26,8 @@ data class ApprovalCardDetails(
     val repeat: EventRepeat? = null,
     val scope: EventScope? = null,
     val calendar: String? = null,
+    val notes: String? = null,
+    val notesRemoved: Boolean = false,
 )
 
 /**
@@ -63,12 +69,16 @@ fun cardAsk(
 fun approvalCardDetails(card: AnswerPart.Proposal): ApprovalCardDetails =
     when (val details = card.details) {
         is ProposalDetails.CalendarEvent -> {
+            val notes = details.notes.takeIf { card.action != ToolAction.Delete }
             ApprovalCardDetails(
                 title = details.title,
                 whenAt = details.start?.let { cardWhen(it, details.allDay) },
                 repeat = details.repeat,
                 scope = details.scope,
                 calendar = details.calendarName,
+                notes = notes?.trim()?.ifEmpty { null },
+                // An add with empty notes adds none; only a change has some to take away.
+                notesRemoved = card.action == ToolAction.Update && notes?.isBlank() == true,
             )
         }
 
