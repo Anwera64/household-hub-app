@@ -2,10 +2,11 @@ package com.homelab.household.domain.model
 
 /**
  * A detail of a write the member can change before approving it (canvas: ToolEdit): an event's
- * [What], [Day] and [Time], how it [Repeat]s and when that [Ends], a note's title ([What]) and
- * [Words], or a memory's sentence ([What]) and whether the household [Shared] it.
+ * [What], [Day] and [Time], how it [Repeat]s and when that [Ends] and its own [Notes], a note's
+ * title ([What]) and [Words], or a memory's sentence ([What]) and whether the household [Shared] it.
+ * An event's [Notes] can be left empty, which clears them; a note's [Words] can't.
  */
-enum class EditField { What, Day, Time, Words, Repeat, Ends, Shared }
+enum class EditField { What, Day, Time, Words, Repeat, Ends, Shared, Notes }
 
 /** A calendar day picked on a card. [month] is 1 for January. */
 data class EventDate(
@@ -63,6 +64,8 @@ data class EditValues(
     val times: Int? = null,
     /** A memory's Yours / Household switch: null for anything that isn't a memory. */
     val household: Boolean? = null,
+    /** An event's own notes, as the hub sent them; empty when it has none. */
+    val notes: String = "",
 ) {
     /** Repeat set to [every]; picking Weekly with no day ticked ticks the start's own weekday. */
     fun pickRepeat(every: RepeatEvery?): EditValues {
@@ -185,6 +188,7 @@ fun editableFields(
                     add(EditField.Repeat)
                     add(EditField.Ends)
                 }
+                add(EditField.Notes)
             }
         }
 
@@ -225,6 +229,7 @@ fun proposedValues(card: AnswerPart.Proposal): EditValues {
         lastDate = until?.let { EventDate(it.year, it.month, it.day) },
         times = count,
         household = (card.details as? ProposalDetails.Memory)?.household,
+        notes = (card.details as? ProposalDetails.CalendarEvent)?.notes.orEmpty(),
     )
 }
 
@@ -250,6 +255,7 @@ fun editProposal(
             if (repeatOf(values) != repeatOf(proposed)) add(EditField.Repeat)
             if (endOf(values) != endOf(proposed)) add(EditField.Ends)
             if (values.household != proposed.household) add(EditField.Shared)
+            if (values.notes != proposed.notes) add(EditField.Notes)
         }.intersect(fields.toSet())
     val invalid =
         buildSet {
@@ -268,6 +274,8 @@ fun editProposal(
         return ProposalEdit(edited = null, changed = changed, invalid = invalid)
     }
     val title = values.title.trim().takeIf { EditField.What in changed }
+    // The details are copied from the proposal, so notes left as they were must be taken out.
+    val notes = values.notes.takeIf { EditField.Notes in changed }
 
     val edited =
         when (val details = card.details) {
@@ -289,6 +297,7 @@ fun editProposal(
                         start = moved,
                         end = details.end?.plusMinutes(shift),
                         repeatChange = repeatChange(details, values, changed),
+                        notes = notes,
                     )
                 } else {
                     details.copy(
@@ -296,6 +305,7 @@ fun editProposal(
                         start = null,
                         end = null,
                         repeatChange = repeatChange(details, values, changed),
+                        notes = notes,
                     )
                 }
             }
@@ -331,7 +341,13 @@ fun ProposalDetails.withEdit(edit: ProposalDetails): ProposalDetails =
                     RepeatChange.Stop -> null
                     null -> repeat
                 }
-            copy(title = edit.title ?: title, start = edit.start ?: start, end = edit.end ?: end, repeat = rule)
+            copy(
+                title = edit.title ?: title,
+                start = edit.start ?: start,
+                end = edit.end ?: end,
+                repeat = rule,
+                notes = edit.notes ?: notes,
+            )
         }
 
         this is ProposalDetails.Note && edit is ProposalDetails.Note -> {

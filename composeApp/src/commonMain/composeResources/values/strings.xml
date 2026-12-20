@@ -713,6 +713,8 @@
     <string name="tool_card_field_note">Note</string>
     <string name="tool_card_field_repeat">Repeat</string>
     <string name="tool_card_field_ends">Ends</string>
+    <!-- An event's own notes, in a card's Edit view; can be left empty. -->
+    <string name="tool_card_field_notes">Notes</string>
     <string name="tool_card_field_empty">This can’t be empty</string>
     <!-- The Repeat and Ends fields in a card's Edit view (canvas: RepeatEdit, RepeatEndsPicker, RepeatEndsAfter). -->
     <string name="tool_card_repeat_none">None</string>

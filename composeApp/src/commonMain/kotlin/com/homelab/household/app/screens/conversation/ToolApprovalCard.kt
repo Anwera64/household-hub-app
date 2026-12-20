@@ -80,6 +80,7 @@ import com.homelab.household.app.resources.tool_card_field_ends
 import com.homelab.household.app.resources.tool_card_field_last_date
 import com.homelab.household.app.resources.tool_card_field_memory
 import com.homelab.household.app.resources.tool_card_field_note
+import com.homelab.household.app.resources.tool_card_field_notes
 import com.homelab.household.app.resources.tool_card_field_repeat
 import com.homelab.household.app.resources.tool_card_field_time
 import com.homelab.household.app.resources.tool_card_field_title
@@ -946,6 +947,10 @@ private fun fieldLabel(
 
         EditField.Ends -> {
             Res.string.tool_card_field_ends
+        }
+
+        EditField.Notes -> {
+            Res.string.tool_card_field_notes
         }
     }
 
