@@ -15,6 +15,9 @@ sealed interface ProposalDetails {
      * it is about one date of a repeating event, and null otherwise. [repeatChange] is only ever set
      * on details edited on a card: how the member changed the rule, if they did. [calendarName] is
      * which of the member's calendars it is on or goes to, when the hub says; it is only shown.
+     * [notes] are the event's own notes, kept exactly as the hub sent them: null when it sent none,
+     * or, on details edited on a card, when the member left them as they were; empty when they are
+     * cleared.
      */
     data class CalendarEvent(
         val title: String?,
@@ -25,6 +28,7 @@ sealed interface ProposalDetails {
         val scope: EventScope? = null,
         val repeatChange: RepeatChange? = null,
         val calendarName: String? = null,
+        val notes: String? = null,
     ) : ProposalDetails
 
     /** A note: its [title], and the [content] it is given or gains. */

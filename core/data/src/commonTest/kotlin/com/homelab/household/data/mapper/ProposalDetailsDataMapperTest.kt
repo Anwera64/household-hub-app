@@ -314,4 +314,37 @@ class ProposalDetailsDataMapperTest {
 
         assertEquals(json("""{"frequency": "none"}"""), ProposalDetailsDataMapper.toArguments(oneOff)["repeat"])
     }
+
+    // ---- An event's own notes (`description`) ----
+
+    @Test
+    fun `GIVEN an event with notes of several lines WHEN its card is read THEN they are there as written`() {
+        val details =
+            ProposalDetailsDataMapper.fromJson(
+                "calendar_write",
+                json("""{"title": "Dinner", "description": "  We bring the dessert.\n\nRobin: no nuts.\n\n"}"""),
+            ) as ProposalDetails.CalendarEvent
+
+        assertEquals("  We bring the dessert.\n\nRobin: no nuts.\n\n", details.notes)
+    }
+
+    @Test
+    fun `GIVEN an event without notes WHEN its card is read THEN it has none`() {
+        val details =
+            ProposalDetailsDataMapper.fromJson(
+                "calendar_write",
+                json("""{"title": "Dinner"}"""),
+            ) as ProposalDetails.CalendarEvent
+
+        assertNull(details.notes)
+    }
+
+    @Test
+    fun `GIVEN notes cleared on the card WHEN they are sent THEN the hub is sent empty ones`() {
+        val cleared = ProposalDetails.CalendarEvent(null, null, null, false, notes = "")
+        val unchanged = ProposalDetails.CalendarEvent(null, null, null, false)
+
+        assertEquals(json("\"\""), ProposalDetailsDataMapper.toArguments(cleared)["description"])
+        assertNull(ProposalDetailsDataMapper.toArguments(unchanged)["description"])
+    }
 }
