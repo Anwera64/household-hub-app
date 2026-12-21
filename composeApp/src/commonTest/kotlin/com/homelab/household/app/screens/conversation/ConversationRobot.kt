@@ -38,6 +38,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpRect
 import com.homelab.household.app.components.COMPOSER_DASHED_TAG
 import com.homelab.household.app.components.NOT_SENT_GLYPH_TAG
@@ -138,6 +139,7 @@ import com.homelab.household.app.resources.tool_card_ends_never
 import com.homelab.household.app.resources.tool_card_ends_on_date
 import com.homelab.household.app.resources.tool_card_field_day
 import com.homelab.household.app.resources.tool_card_field_empty
+import com.homelab.household.app.resources.tool_card_field_notes
 import com.homelab.household.app.resources.tool_card_field_time
 import com.homelab.household.app.resources.tool_card_forget
 import com.homelab.household.app.resources.tool_card_hold
@@ -147,6 +149,10 @@ import com.homelab.household.app.resources.tool_card_memory_kept_too
 import com.homelab.household.app.resources.tool_card_memory_replaces
 import com.homelab.household.app.resources.tool_card_memory_said
 import com.homelab.household.app.resources.tool_card_memory_waiting_on
+import com.homelab.household.app.resources.tool_card_notes
+import com.homelab.household.app.resources.tool_card_notes_less
+import com.homelab.household.app.resources.tool_card_notes_more
+import com.homelab.household.app.resources.tool_card_notes_removed
 import com.homelab.household.app.resources.tool_card_remove
 import com.homelab.household.app.resources.tool_card_repeat_daily
 import com.homelab.household.app.resources.tool_card_repeat_last
@@ -877,6 +883,62 @@ class ConversationRobot(
         test.onAllNodes(hasContentDescription(getString(Res.string.tool_fix_ask_again))).assertCountEquals(0)
     }
 
+    // ---- an event's own notes on its card (canvas: CardNotes) --------------------------------------
+
+    suspend fun seesTheNotesHeading() = seesText(getString(Res.string.tool_card_notes).uppercase(), unmerged = true)
+
+    suspend fun doesNotSeeTheNotesHeading() {
+        node(getString(Res.string.tool_card_notes).uppercase(), unmerged = true).assertDoesNotExist()
+    }
+
+    suspend fun seesMore() = seesText(getString(Res.string.tool_card_notes_more), unmerged = true)
+
+    suspend fun doesNotSeeMore() {
+        node(getString(Res.string.tool_card_notes_more), unmerged = true).assertDoesNotExist()
+    }
+
+    suspend fun seesLess() = seesText(getString(Res.string.tool_card_notes_less), unmerged = true)
+
+    suspend fun tapsMore() {
+        node(getString(Res.string.tool_card_notes_more)).performClick()
+    }
+
+    suspend fun tapsLess() {
+        node(getString(Res.string.tool_card_notes_less)).performClick()
+    }
+
+    /** The notes that begin with [start] stop after their first lines, the rest cut off. */
+    fun seesTheNotesCutShort(start: String) {
+        assertTrue(notesLayout(start).hasVisualOverflow, "the notes are cut short")
+    }
+
+    /** The notes that begin with [start] are there to the last line. */
+    fun seesTheNotesWhole(start: String) {
+        val layout = notesLayout(start)
+        assertTrue(!layout.hasVisualOverflow && layout.lineCount > NOTES_LINES, "the notes are shown whole")
+    }
+
+    suspend fun seesTheNotesWillBeRemoved() = seesText(getString(Res.string.tool_card_notes_removed))
+
+    fun rewritesTheNotes(
+        from: String,
+        to: String,
+    ) {
+        test.onNode(hasSetTextAction() and hasText(from)).performScrollTo().performTextReplacement(to)
+    }
+
+    suspend fun seesTheNotesMarkedChanged() =
+        seesText(getString(Res.string.field_changed, getString(Res.string.tool_card_field_notes)), scrolling = true)
+
+    /** How the notes text was laid out: how many lines it took, and whether any were cut. */
+    private fun notesLayout(start: String): TextLayoutResult {
+        waitForCount(hasText(start, substring = true), 1)
+        val notes = test.onNode(hasText(start, substring = true), useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        notes.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single()
+    }
+
     // ---- editing a card before approving it ----------------------------------------------------
 
     suspend fun tapsEdit(scrolling: Boolean = false) {
@@ -1355,3 +1417,6 @@ private object MarchCardTimes : CardTimes {
 
 /** Every stored memory in the screen's states was noted in March. */
 private const val MARCH = 3
+
+/** How many lines of notes a card shows before More. */
+private const val NOTES_LINES = 3

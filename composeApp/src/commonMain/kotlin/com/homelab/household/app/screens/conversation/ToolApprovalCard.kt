@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.homelab.household.app.components.ActionCard
 import com.homelab.household.app.components.CardButtonRow
 import com.homelab.household.app.components.DestructiveButton
@@ -80,6 +81,7 @@ import com.homelab.household.app.resources.tool_card_field_ends
 import com.homelab.household.app.resources.tool_card_field_last_date
 import com.homelab.household.app.resources.tool_card_field_memory
 import com.homelab.household.app.resources.tool_card_field_note
+import com.homelab.household.app.resources.tool_card_field_notes
 import com.homelab.household.app.resources.tool_card_field_repeat
 import com.homelab.household.app.resources.tool_card_field_time
 import com.homelab.household.app.resources.tool_card_field_title
@@ -105,6 +107,10 @@ import com.homelab.household.app.resources.tool_card_month_may
 import com.homelab.household.app.resources.tool_card_month_nov
 import com.homelab.household.app.resources.tool_card_month_oct
 import com.homelab.household.app.resources.tool_card_month_sep
+import com.homelab.household.app.resources.tool_card_notes
+import com.homelab.household.app.resources.tool_card_notes_less
+import com.homelab.household.app.resources.tool_card_notes_more
+import com.homelab.household.app.resources.tool_card_notes_removed
 import com.homelab.household.app.resources.tool_card_on_calendar
 import com.homelab.household.app.resources.tool_card_remove
 import com.homelab.household.app.resources.tool_card_repeat_and
@@ -272,6 +278,8 @@ private fun PendingCard(
     var automatic by rememberSaveable(card.toolCallId) { mutableStateOf(false) }
     val tint = if (ask == CardAsk.Approve) colors.textPrimary else colors.error
     var editing by rememberSaveable(card.toolCallId) { mutableStateOf(false) }
+    // Whether long notes show past their first lines: the card's own, like editing.
+    var notesOpen by rememberSaveable(card.toolCallId) { mutableStateOf(false) }
     var scope by rememberSaveable(card.toolCallId) { mutableStateOf(details.scope) }
     // This and following can take a new rule where one date can't, so the pick decides the fields.
     val fields = remember(card, scope) { editableFields(card, scope) }
@@ -324,6 +332,11 @@ private fun PendingCard(
                         Text(text = caption, style = HearthTheme.typography.caption, color = colors.textMuted)
                     }
                     details.repeat?.let { RepeatLine(it) }
+                }
+                val notes = details.notes
+                when {
+                    notes != null -> CardNotes(notes = notes, open = notesOpen, onToggle = { notesOpen = !notesOpen })
+                    details.notesRemoved -> NotesRemoved()
                 }
             }
             whichDates()
@@ -388,6 +401,71 @@ private fun PendingCard(
             }
         }
     }
+}
+
+/**
+ * An event's own notes on its card (canvas: CardNotes): a small heading, so they read as the event's
+ * words and not the card's, over the notes in normal text, lined up with the name. Past three lines
+ * they stop at an ellipsis with More under them, which opens the rest in the card and becomes Less.
+ * A tap anywhere on them does the same, so More needs no touch-high row of its own, and a screen
+ * reader hears More or Less with them, which says whether they are open.
+ */
+@Composable
+private fun CardNotes(
+    notes: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = HearthTheme.colors
+    val type = HearthTheme.typography
+    // Only the laid-out text knows whether the notes run past three lines at this width.
+    var long by remember(notes) { mutableStateOf(false) }
+    val toggle = stringResource(if (open) Res.string.tool_card_notes_less else Res.string.tool_card_notes_more)
+    val tappable =
+        if (long) {
+            Modifier
+                .heightIn(min = HearthTheme.size.touchTarget)
+                .clickable(role = Role.Button, onClickLabel = toggle, onClick = onToggle)
+        } else {
+            Modifier
+        }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(HearthShapes.item)
+            .then(tappable)
+            .padding(start = HearthTheme.size.iconSm + HearthTheme.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(HearthTheme.spacing.xs),
+    ) {
+        Text(
+            text = stringResource(Res.string.tool_card_notes).uppercase(),
+            style = type.overline,
+            color = colors.textMuted,
+        )
+        Text(
+            text = notes,
+            style = type.body,
+            color = colors.textPrimary,
+            maxLines = if (open) Int.MAX_VALUE else NOTES_LINES,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { layout ->
+                long = if (open) layout.lineCount > NOTES_LINES else layout.hasVisualOverflow
+            },
+        )
+        if (long) Text(text = toggle, style = type.labelStrong, color = colors.primary)
+    }
+}
+
+/** A change that clears the event's notes says so where they would be, without the heading. */
+@Composable
+private fun NotesRemoved(modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(Res.string.tool_card_notes_removed),
+        style = HearthTheme.typography.body,
+        color = HearthTheme.colors.textPrimary,
+        modifier = modifier.padding(start = HearthTheme.size.iconSm + HearthTheme.spacing.sm),
+    )
 }
 
 /**
@@ -530,6 +608,7 @@ private fun EditingCard(
     var lastEpochDay by rememberSaveable(card.toolCallId) { mutableStateOf<Long?>(null) }
     var times by rememberSaveable(card.toolCallId) { mutableStateOf<Int?>(null) }
     var household by rememberSaveable(card.toolCallId) { mutableStateOf<Boolean?>(null) }
+    var notes by rememberSaveable(card.toolCallId) { mutableStateOf<String?>(null) }
     val values =
         EditValues(
             title = title ?: proposed.title,
@@ -547,6 +626,7 @@ private fun EditingCard(
             lastDate = lastEpochDay?.let(EventDate::fromEpochDay) ?: proposed.lastDate,
             times = times ?: proposed.times,
             household = household ?: proposed.household,
+            notes = notes ?: proposed.notes,
         )
     // A pick can carry others with it (Weekly ticks the start's day), so every part is kept.
     val keep: (EditValues) -> Unit = { next ->
@@ -637,6 +717,18 @@ private fun EditingCard(
             invalid = invalid,
             onChange = keep,
             onPickLastDate = { picking = EditField.Ends },
+        )
+    }
+    // Last, above the buttons. It can be left empty, which clears the event's notes.
+    if (EditField.Notes in fields) {
+        HearthTextField(
+            value = values.notes,
+            onValueChange = { notes = it },
+            label = stringResource(fieldLabel(card, EditField.Notes)),
+            singleLine = false,
+            minLines = WORDS_LINES,
+            textStyle = HearthTheme.typography.body,
+            changed = EditField.Notes in edit.changed,
         )
     }
     val day = values.day
@@ -947,6 +1039,10 @@ private fun fieldLabel(
         EditField.Ends -> {
             Res.string.tool_card_field_ends
         }
+
+        EditField.Notes -> {
+            Res.string.tool_card_field_notes
+        }
     }
 
 /** "Sat 3 Oct": the day as the card writes it, which is also what the Day field shows. */
@@ -1118,6 +1214,9 @@ private const val DAYS_IN_WEEK = 7
 
 /** How tall a note's words start, so a few lines of it show without scrolling. */
 private const val WORDS_LINES = 3
+
+/** How many lines of an event's notes a card shows before More (owner, app#106). */
+private const val NOTES_LINES = 3
 private const val MINUTES_PER_HOUR = 60
 
 const val DAY_FIELD_TAG = "approval_card_day"

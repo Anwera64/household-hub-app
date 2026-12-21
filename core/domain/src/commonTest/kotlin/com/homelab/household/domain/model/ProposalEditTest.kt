@@ -39,9 +39,9 @@ class ProposalEditTest {
     private val asProposed = proposedValues(dinner)
 
     @Test
-    fun `GIVEN an event with a time WHEN edited THEN its title day and time open as fields and then how it repeats`() {
+    fun `GIVEN an event with a time WHEN edited THEN its title day and time open as fields and then how it repeats and its notes`() {
         assertEquals(
-            listOf(EditField.What, EditField.Day, EditField.Time, EditField.Repeat, EditField.Ends),
+            listOf(EditField.What, EditField.Day, EditField.Time, EditField.Repeat, EditField.Ends, EditField.Notes),
             editableFields(dinner),
         )
     }
@@ -50,7 +50,10 @@ class ProposalEditTest {
     fun `GIVEN an all-day event WHEN edited THEN it has no time field`() {
         val trip = card(event(start = EventMoment(2026, 10, 3), allDay = true, title = "Trip"))
 
-        assertEquals(listOf(EditField.What, EditField.Day, EditField.Repeat, EditField.Ends), editableFields(trip))
+        assertEquals(
+            listOf(EditField.What, EditField.Day, EditField.Repeat, EditField.Ends, EditField.Notes),
+            editableFields(trip),
+        )
     }
 
     @Test
@@ -187,6 +190,84 @@ class ProposalEditTest {
         )
     }
 
+    // ---- An event's own notes ----
+
+    private val withNotes =
+        card(
+            ProposalDetails.CalendarEvent(
+                title = "Dinner with Robin",
+                start = EventMoment(2026, 9, 12, hour = 19, minute = 0),
+                end = null,
+                allDay = false,
+                notes = "We bring the dessert.\nRobin is allergic to nuts.\n\n",
+            ),
+        )
+
+    @Test
+    fun `GIVEN an event WHEN edited THEN its notes open as a field`() {
+        assertEquals(EditField.Notes, editableFields(withNotes).last())
+        assertEquals("We bring the dessert.\nRobin is allergic to nuts.\n\n", proposedValues(withNotes).notes)
+        assertEquals("", proposedValues(dinner).notes)
+    }
+
+    @Test
+    fun `GIVEN notes changed WHEN approved THEN only the notes are sent`() {
+        val edit = editProposal(withNotes, proposedValues(withNotes).copy(notes = "We bring the cheese."))
+
+        assertEquals(setOf(EditField.Notes), edit.changed)
+        assertEquals(
+            ProposalDetails.CalendarEvent(
+                title = null,
+                start = null,
+                end = null,
+                allDay = false,
+                notes = "We bring the cheese.",
+            ),
+            edit.edited,
+        )
+    }
+
+    @Test
+    fun `GIVEN notes emptied WHEN approved THEN they are sent as cleared and nothing is marked wrong`() {
+        val edit = editProposal(withNotes, proposedValues(withNotes).copy(notes = ""))
+
+        assertEquals(emptySet(), edit.invalid)
+        assertEquals("", (edit.edited as ProposalDetails.CalendarEvent).notes)
+    }
+
+    @Test
+    fun `GIVEN only the title changed WHEN approved THEN no notes are sent`() {
+        val edit = editProposal(withNotes, proposedValues(withNotes).copy(title = "Dinner at Robin's"))
+
+        assertNull((edit.edited as ProposalDetails.CalendarEvent).notes)
+    }
+
+    @Test
+    fun `GIVEN only the time changed WHEN approved THEN no notes are sent`() {
+        val edit = editProposal(withNotes, proposedValues(withNotes).copy(time = TimeOfDay(20, 0)))
+
+        assertNull((edit.edited as ProposalDetails.CalendarEvent).notes)
+    }
+
+    @Test
+    fun `GIVEN an edit to the notes WHEN laid over the proposal THEN the card shows the new ones`() {
+        val proposal = withNotes.details
+
+        assertEquals(
+            "We bring the cheese.",
+            (
+                proposal.withEdit(
+                    event(null, title = null).copy(notes = "We bring the cheese."),
+                ) as ProposalDetails.CalendarEvent
+            )
+                .notes,
+        )
+        assertEquals(
+            "We bring the dessert.\nRobin is allergic to nuts.\n\n",
+            (proposal.withEdit(event(null, title = "Dinner at Robin's")) as ProposalDetails.CalendarEvent).notes,
+        )
+    }
+
     // ---- Repeat and Ends (canvas: RepeatEdit, RepeatEndsPicker, RepeatEndsAfter) ----
 
     private val gymStart = EventMoment(2026, 9, 29, hour = 7, minute = 0)
@@ -198,7 +279,9 @@ class ProposalEditTest {
         scope: EventScope? = null,
     ) = card(ProposalDetails.CalendarEvent("Gym", gymStart, null, false, repeat = repeat, scope = scope), action)
 
-    private val withRepeat = listOf(EditField.What, EditField.Day, EditField.Time, EditField.Repeat, EditField.Ends)
+    private val withRepeat =
+        listOf(EditField.What, EditField.Day, EditField.Time, EditField.Repeat, EditField.Ends, EditField.Notes)
+    private val withoutRepeat = listOf(EditField.What, EditField.Day, EditField.Time, EditField.Notes)
 
     @Test
     fun `GIVEN an add or a change to a one-off WHEN edited THEN Repeat and Ends open and None is offered`() {
@@ -227,7 +310,7 @@ class ProposalEditTest {
     fun `GIVEN a change to one date of a series WHEN edited THEN it has no Repeat until the switch says this and following`() {
         val oneDate = gym(ToolAction.Update, scope = EventScope.OnlyThis)
 
-        assertEquals(listOf(EditField.What, EditField.Day, EditField.Time), editableFields(oneDate))
+        assertEquals(withoutRepeat, editableFields(oneDate))
         assertEquals(withRepeat, editableFields(oneDate, scope = EventScope.ThisAndFollowing))
     }
 
@@ -237,8 +320,8 @@ class ProposalEditTest {
         val fortnightly =
             gym(ToolAction.Create, repeat = EventRepeat(RepeatEvery.Week, interval = 2, weekdays = listOf(1)))
 
-        assertEquals(listOf(EditField.What, EditField.Day, EditField.Time), editableFields(yearly))
-        assertEquals(listOf(EditField.What, EditField.Day, EditField.Time), editableFields(fortnightly))
+        assertEquals(withoutRepeat, editableFields(yearly))
+        assertEquals(withoutRepeat, editableFields(fortnightly))
     }
 
     @Test

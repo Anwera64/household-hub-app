@@ -6,7 +6,9 @@ import com.homelab.household.domain.model.ProposalDetails
 import com.homelab.household.domain.model.ToolAction
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * What an approval card shows about the write it asks for (canvas: ToolApproveRemove): "Print shop",
@@ -148,5 +150,47 @@ class ApprovalCardDetailsTest {
             )
 
         assertEquals(ApprovalCardDetails(title = "Sam is vegan now."), details)
+    }
+
+    // ---- an event's own notes (app#106) ----
+
+    private fun dinner(
+        action: ToolAction,
+        notes: String?,
+    ) = card(action, ProposalDetails.CalendarEvent("Dinner", null, null, allDay = false, notes = notes))
+
+    @Test
+    fun `GIVEN an add without notes WHEN drawn THEN the card has no line for them`() {
+        listOf(null, "", " \n ").forEach { notes ->
+            val details = approvalCardDetails(dinner(ToolAction.Create, notes))
+
+            assertNull(details.notes)
+            assertFalse(details.notesRemoved)
+        }
+    }
+
+    @Test
+    fun `GIVEN a removal with notes in its call WHEN drawn THEN the card doesn't show them`() {
+        listOf("We bring the dessert.", "").forEach { notes ->
+            val details = approvalCardDetails(dinner(ToolAction.Delete, notes))
+
+            assertNull(details.notes)
+            assertFalse(details.notesRemoved)
+        }
+    }
+
+    @Test
+    fun `GIVEN notes with blank lines around them WHEN drawn THEN only their words are shown`() {
+        val details = approvalCardDetails(dinner(ToolAction.Update, "\n  We bring the dessert.\nNo nuts.\n\n"))
+
+        assertEquals("We bring the dessert.\nNo nuts.", details.notes)
+    }
+
+    @Test
+    fun `GIVEN a change whose notes are empty WHEN drawn THEN the card says they will be removed`() {
+        val details = approvalCardDetails(dinner(ToolAction.Update, ""))
+
+        assertNull(details.notes)
+        assertTrue(details.notesRemoved)
     }
 }

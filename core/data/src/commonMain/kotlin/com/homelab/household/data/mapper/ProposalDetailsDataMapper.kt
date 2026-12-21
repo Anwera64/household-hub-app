@@ -41,6 +41,8 @@ object ProposalDetailsDataMapper {
                     repeat = (arguments[REPEAT] as? JsonObject)?.let(::repeatOf),
                     scope = scopeOf(arguments),
                     calendarName = arguments.text(CALENDAR_NAME)?.trim()?.ifBlank { null },
+                    // As written, to the last blank line: sent back unchanged, they must match.
+                    notes = arguments.text(DESCRIPTION),
                 )
             }
 
@@ -101,6 +103,7 @@ object ProposalDetailsDataMapper {
                     put(IS_ALL_DAY, details.allDay)
                     details.scope?.let { put(SCOPE, if (it == EventScope.ThisAndFollowing) FOLLOWING else ONLY_THIS) }
                     details.repeatChange?.let { put(REPEAT, repeatJson(it)) }
+                    details.notes?.let { put(DESCRIPTION, it) }
                 }
 
                 is ProposalDetails.Note -> {
@@ -228,6 +231,7 @@ object ProposalDetailsDataMapper {
     private const val END_TIME = "end_time"
     private const val IS_ALL_DAY = "is_all_day"
     private const val REPEAT = "repeat"
+    private const val DESCRIPTION = "description"
 
     // Put on the card by the hub to be shown; never sent back, since the write names its calendar by key.
     private const val CALENDAR_NAME = "calendar_name"
