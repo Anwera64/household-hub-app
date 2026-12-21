@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
 const LABELS_PATH = path.join(ROOT_DIR, '.github/workflows/labels.yml');
@@ -29,17 +30,40 @@ test('Pull request labels workflow', async (t) => {
     assert.equal(topLevelBlock(workflow, 'permissions').trim(), 'pull-requests: read');
   });
 
-  await t.test('fails unless the pull request carries exactly one of the four labels, read with jq', () => {
-    assert.ok(workflow.includes('${{ toJSON(github.event.pull_request.labels.*.name) }}'), 'labels come from the event payload');
-    assert.match(workflow, /\bjq\b/, 'parsed with jq');
-    for (const label of ['feature', 'fix', 'dependencies', 'chore']) {
-      assert.ok(workflow.includes(label), `${label} must be one of the accepted labels`);
+  await t.test('reads the labels the pull request has now, not the copy saved in the event', () => {
+    assert.doesNotMatch(workflow, /event\.pull_request\.labels/, 'a re-run gets the same event again, from before the label was added');
+    assert.match(workflow, /gh api "repos\/\$REPO\/pulls\/\$PR"/, 'the labels are read from GitHub when the job runs');
+  });
+
+  // The step's script, run as Actions runs it (bash -e), with gh stubbed to print the label names.
+  const script = workflow.match(/^        run: \|\n((?:          [^\n]*\n|[ \t]*\n)*)/m);
+  const check = (gh) => spawnSync('bash', ['-ec', `gh() { ${gh}; }\n${script[1].replace(/^ {10}/gm, '')}`], {
+    env: { ...process.env, REPO: 'owner/app', PR: '7' },
+    encoding: 'utf8',
+  });
+  const withLabels = (...names) => check(names.length ? `printf '%s\\n' ${names.join(' ')}` : 'true');
+
+  await t.test('passes with exactly one of the four labels, whatever else is on the pull request', () => {
+    for (const label of ['feature', 'fix', 'dependencies', 'chore']) assert.equal(withLabels(label).status, 0, label);
+    assert.equal(withLabels('fix', 'shipped-in-patch').status, 0, 'other labels do not count');
+  });
+
+  await t.test('fails with none or two of them, and names the four', () => {
+    for (const [names, count] of [[[], 0], [['shipped-in-patch'], 0], [['feature', 'fix'], 2]]) {
+      const result = withLabels(...names);
+      assert.equal(result.status, 1, `${count} labels must fail`);
+      assert.match(result.stdout, new RegExp(`::error::.*feature, fix, dependencies or chore \\(this one has ${count}\\)`));
     }
-    assert.match(workflow, /exit 1/, 'a wrong count fails the job');
-    assert.match(workflow, /::error::[^\n]*feature[^\n]*fix[^\n]*dependencies[^\n]*chore/, 'the failure names the four labels');
+  });
+
+  await t.test('fails and says so when GitHub does not answer, rather than counting no labels', () => {
+    const result = check('return 1');
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /::error::Couldn't read the pull request's labels/);
+    assert.doesNotMatch(result.stdout, /this one has/);
   });
 
   await t.test('uses no third-party action', () => {
-    assert.doesNotMatch(workflow, /^\s*(?:-\s*)?uses:/m, 'jq and the event payload are enough');
+    assert.doesNotMatch(workflow, /^\s*(?:-\s*)?uses:/m, 'gh is on the runner already');
   });
 });
