@@ -1,11 +1,20 @@
 package com.homelab.household.app.screens.memories
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.runScreenTest
+import com.homelab.household.domain.model.WaitingChange
 import com.homelab.household.presentation.memories.MemoriesAction
+import com.homelab.household.presentation.memories.MemoriesStatus
+import com.homelab.household.presentation.memories.MemoriesUiState
+import com.homelab.household.presentation.memories.MemoryRow
 import com.homelab.household.presentation.memories.MemoryTab
+import com.homelab.household.presentation.memories.WaitingRow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -355,4 +364,76 @@ class MemoriesScreenTest {
             assertEquals(listOf<MemoriesAction>(MemoriesAction.ChangesToCheck), actions)
         }
     }
+
+    // ---- a row added at the top while the page is open ------------------------------------------
+
+    private val template = stateNamed("Yours").yours.first()
+
+    private fun memory(content: String) = template.copy(item = template.item.copy(id = content, content = content))
+
+    /** More than fits on the screen, or nothing could be out of view. */
+    private val many = (1..40).map { memory("Memory number $it.") }
+
+    @Test
+    fun `GIVEN Memories at the top of its list WHEN a memory is added above the first THEN the new one is in view`() {
+        runScreenTest(effectContext = StandardTestDispatcher()) {
+            var state by mutableStateOf(MemoriesUiState(status = MemoriesStatus.Ready, yours = many))
+            memoriesContent({ state })
+            waitForIdle()
+
+            state = state.copy(yours = listOf(memory("Just saved.")) + many)
+            waitForIdle()
+
+            onMemories { seesInView("Just saved.") }
+        }
+    }
+
+    @Test
+    fun `GIVEN the Household tab at the top of its list WHEN a change starts waiting THEN its card is in view`() {
+        runScreenTest(effectContext = StandardTestDispatcher()) {
+            var state by mutableStateOf(
+                MemoriesUiState(status = MemoriesStatus.Ready, tab = MemoryTab.Household, household = many),
+            )
+            memoriesContent({ state })
+            waitForIdle()
+
+            state = state.copy(waiting = listOf(waitingOn(many.last())), household = many.dropLast(1))
+            waitForIdle()
+
+            onMemories { seesInView(november) }
+        }
+    }
+
+    @Test
+    fun `GIVEN Memories scrolled down WHEN a memory is added at the top THEN the memory being read stays where it was`() {
+        runScreenTest(effectContext = StandardTestDispatcher()) {
+            var state by mutableStateOf(MemoriesUiState(status = MemoriesStatus.Ready, yours = many))
+            memoriesContent({ state })
+            onMemories {
+                scrollsDownTo("Memory number 20.")
+                val before = placeOf("Memory number 20.")
+
+                state = state.copy(yours = listOf(memory("Just saved.")) + many)
+                waitForIdle()
+
+                assertEquals(before, placeOf("Memory number 20."))
+            }
+        }
+    }
+
+    private fun waitingOn(stored: MemoryRow) =
+        WaitingRow(
+            change =
+                WaitingChange(
+                    id = "waiting",
+                    content = november,
+                    agentName = stored.item.agentName,
+                    createdAt = stored.item.createdAt,
+                    expiresAt = null,
+                    answererName = "Liam",
+                    stored = stored.item,
+                ),
+            age = stored.age,
+            stored = stored,
+        )
 }

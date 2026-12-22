@@ -4,10 +4,12 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.test.waitUntilExactlyOneExists
@@ -91,6 +93,25 @@ class MemoriesRobot(
         test.waitUntilExactlyOneExists(hasText(content), timeoutMillis = WAIT_MILLIS)
         test.onNodeWithText(content).performScrollTo().assertIsDisplayed()
     }
+
+    /** Whole on screen without scrolling to it: none of it is under the tabs or off the bottom. */
+    fun seesInView(content: String) {
+        test.onNodeWithText(content).assertIsDisplayed()
+        val row = test.onNodeWithText(content).fetchSemanticsNode()
+        assertEquals(row.size.height.toFloat(), row.boundsInRoot.height, "Part of \"$content\" is out of view")
+    }
+
+    fun scrollsDownTo(content: String) {
+        test.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(content))
+    }
+
+    /** How far down the screen a memory is, to tell whether it moved. */
+    fun placeOf(content: String): Float =
+        test
+            .onNodeWithText(content)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .positionInRoot.y
 
     fun doesNotSee(content: String) = test.waitUntilDoesNotExist(hasText(content), timeoutMillis = WAIT_MILLIS)
 
@@ -230,10 +251,17 @@ fun ComposeUiTest.memoriesScreen(
 fun ComposeUiTest.memoriesContent(
     state: MemoriesUiState,
     onAction: (MemoriesAction) -> Unit = {},
+) = memoriesContent({ state }, onAction)
+
+/** The same, over a state that changes while the page is open. */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.memoriesContent(
+    state: () -> MemoriesUiState,
+    onAction: (MemoriesAction) -> Unit = {},
 ) {
     setContent {
         StillTheme {
-            MemoriesContent(state = state, onAction = onAction)
+            MemoriesContent(state = state(), onAction = onAction)
         }
     }
 }

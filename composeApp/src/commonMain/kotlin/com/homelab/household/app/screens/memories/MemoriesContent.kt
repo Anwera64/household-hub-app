@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -344,8 +346,18 @@ private fun MemoryList(
     modifier: Modifier = Modifier,
     waiting: List<WaitingRow> = emptyList(),
 ) {
+    val listState = rememberLazyListState()
+    // A keyed list holds on to its first visible row, so one added above it would land out of view.
+    // At the very top, stay there instead; scrolled down, the key keeps the reader's place. As a side
+    // effect it runs before the new rows are measured, while the position is still the old one.
+    SideEffect {
+        if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
+            listState.requestScrollToItem(0)
+        }
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md),
     ) {
         // First: each waits on someone, and the memory it waits on is drawn in it rather than below.
