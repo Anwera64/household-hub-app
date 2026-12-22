@@ -37,6 +37,7 @@ import com.homelab.household.app.components.EmptyStateAction
 import com.homelab.household.app.components.HearthChip
 import com.homelab.household.app.components.SkeletonBlock
 import com.homelab.household.app.components.SkeletonGroup
+import com.homelab.household.app.components.cardOutline
 import com.homelab.household.app.icons.HearthIcon
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.changes_section_held
@@ -170,6 +171,7 @@ fun LookedOverSheetContent(
                                 onAnswer = { answer -> onAction(LookedOverAction.HeldAnswer(row.fact.id, answer)) },
                                 onUndo = { onAction(LookedOverAction.HeldUndo(row.fact.id)) },
                                 showSource = false,
+                                outlined = true,
                             )
                         }
                     }
@@ -183,6 +185,7 @@ fun LookedOverSheetContent(
                                 onAnswer = { answer -> onAction(LookedOverAction.Answer(row.card.id, answer)) },
                                 onUndo = { onAction(LookedOverAction.Undo(row.card.id)) },
                                 showSource = false,
+                                outlined = true,
                             )
                         }
                     }
@@ -190,7 +193,9 @@ fun LookedOverSheetContent(
                 state.waitingByAnswerer.forEach { (name, rows) ->
                     WaitingHeading(name = name)
                     rows.forEach { row ->
-                        key(row.card.id) { ChangeCard(row = row, onAnswer = {}, onUndo = {}, showSource = false) }
+                        key(row.card.id) {
+                            ChangeCard(row = row, onAnswer = {}, onUndo = {}, showSource = false, outlined = true)
+                        }
                     }
                 }
                 if (state.remembered.isNotEmpty()) {
@@ -245,7 +250,11 @@ private fun RememberedRow(
 ) {
     val item = row.item
     val sentence = memorySentence(item.content, row.eventTime)
-    BentoCard(modifier = modifier.fillMaxWidth()) {
+    BentoCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .cardOutline(),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(HearthTheme.spacing.sm)) {
                 Text(sentence, style = HearthTheme.typography.body, color = HearthTheme.colors.textPrimary)

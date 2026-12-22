@@ -1,7 +1,6 @@
 package com.homelab.household.app.screens.changes
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +25,7 @@ import com.homelab.household.app.components.ChipVariant
 import com.homelab.household.app.components.HearthChip
 import com.homelab.household.app.components.PrimaryButton
 import com.homelab.household.app.components.SecondaryButton
+import com.homelab.household.app.components.cardOutline
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.changes_done_both
 import com.homelab.household.app.resources.changes_done_kept
@@ -59,7 +59,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * One change to check (canvas MemProposals): what's stored beside what an agent read in a chat, and
  * the three answers. [showSource] is off in the chat sheet, where the chat is the one already open.
- * A card the member can't answer has no buttons; a done one becomes a short row with Undo.
+ * [outlined] draws a hairline around the open card, for the chat sheet, whose ground is the card's own
+ * colour. A card the member can't answer has no buttons; a done one becomes a short row with Undo.
  */
 @Composable
 internal fun ChangeCard(
@@ -68,6 +69,7 @@ internal fun ChangeCard(
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
     showSource: Boolean = true,
+    outlined: Boolean = false,
 ) {
     when (val status = row.status) {
         is ChangeStatus.Done -> {
@@ -79,7 +81,13 @@ internal fun ChangeCard(
         }
 
         else -> {
-            ChangeOpenCard(row = row, onAnswer = onAnswer, showSource = showSource, modifier = modifier)
+            ChangeOpenCard(
+                row = row,
+                onAnswer = onAnswer,
+                showSource = showSource,
+                outlined = outlined,
+                modifier = modifier,
+            )
         }
     }
 }
@@ -89,12 +97,17 @@ private fun ChangeOpenCard(
     row: ChangeRow,
     onAnswer: (ProposalAnswer) -> Unit,
     showSource: Boolean,
+    outlined: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
     val card = row.card
     val stored = card.stored
-    BentoCard(modifier = modifier.fillMaxWidth()) {
+    BentoCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (outlined) Modifier.cardOutline() else Modifier),
+    ) {
         HearthChip(
             label =
                 stringResource(
@@ -235,7 +248,7 @@ internal fun DoneRow(
             .fillMaxWidth()
             .clip(HearthShapes.bento)
             .background(colors.surfaceAlt)
-            .border(HearthTheme.size.hairline, colors.outlineSoft, HearthShapes.bento)
+            .cardOutline()
             .padding(HearthTheme.spacing.lg)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md),
@@ -274,7 +287,7 @@ private fun ChangeWithdrawnRow(
             .fillMaxWidth()
             .clip(HearthShapes.bento)
             .background(colors.surfaceAlt)
-            .border(HearthTheme.size.hairline, colors.outlineSoft, HearthShapes.bento)
+            .cardOutline()
             .padding(HearthTheme.spacing.lg)
             .semantics { liveRegion = LiveRegionMode.Polite },
         style = HearthTheme.typography.body,

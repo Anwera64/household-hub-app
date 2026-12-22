@@ -122,6 +122,15 @@ class ChangesToCheckScreenTest {
     }
 
     @Test
+    fun `GIVEN a change on Changes to check WHEN it is drawn THEN its card has no outline`() {
+        runScreenTest {
+            changesToCheckScreen(hubWithAChange())
+
+            onChangesToCheck { seesNoOutlineAround(read) }
+        }
+    }
+
+    @Test
     fun `GIVEN an answer saving WHEN the page draws THEN the tapped button says Saving`() {
         val state =
             ChangesToCheckUiStateProvider().values.first { state ->

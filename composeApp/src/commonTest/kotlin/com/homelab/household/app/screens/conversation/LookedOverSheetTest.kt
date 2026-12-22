@@ -3,9 +3,13 @@ package com.homelab.household.app.screens.conversation
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.homelab.household.app.resources.Res
+import com.homelab.household.app.resources.held_done_not_saved
 import com.homelab.household.domain.model.HeldFactAnswer
 import com.homelab.household.domain.model.ProposalAnswer
+import com.homelab.household.presentation.memories.HeldStatus
 import com.homelab.household.presentation.memories.LookedOverAction
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -53,6 +57,8 @@ class LookedOverSheetTest {
         }
 
     private val withHeld = LookedOverUiStateProvider().values.first { it.held.isNotEmpty() }
+    private val withHeldAnswered =
+        LookedOverUiStateProvider().values.first { state -> state.held.any { it.status is HeldStatus.Done } }
     private val dentist = "Sam has a dentist appointment on Monday 23 November at 09:00."
 
     @Test
@@ -88,6 +94,46 @@ class LookedOverSheetTest {
             onLookedOverSheet { doesNotSave() }
 
             assertEquals(listOf<LookedOverAction>(LookedOverAction.HeldAnswer("h1", HeldFactAnswer.DontSave)), actions)
+        }
+
+    @Test
+    fun `GIVEN a held fact in a chat's sheet WHEN it is drawn THEN its card has an outline`() =
+        runComposeUiTest {
+            lookedOverSheetContent(withHeld)
+
+            onLookedOverSheet { seesOneOutlineAround(dentist) }
+        }
+
+    @Test
+    fun `GIVEN a change to check in a chat's sheet WHEN it is drawn THEN its card has an outline`() =
+        runComposeUiTest {
+            lookedOverSheetContent(sheet)
+
+            onLookedOverSheet { seesOneOutlineAround("Eats fish again since September.") }
+        }
+
+    @Test
+    fun `GIVEN a change waiting for Liam in a chat's sheet WHEN it is drawn THEN its card has an outline`() =
+        runComposeUiTest {
+            lookedOverSheetContent(sheet)
+
+            onLookedOverSheet { seesOneOutlineAround("Now works late on Fridays.") }
+        }
+
+    @Test
+    fun `GIVEN a remembered memory in a chat's sheet WHEN it is drawn THEN its card has an outline`() =
+        runComposeUiTest {
+            lookedOverSheetContent(sheet)
+
+            onLookedOverSheet { seesOneOutlineAround("Studio Jury on Friday 17 October, 09:00.") }
+        }
+
+    @Test
+    fun `GIVEN a held fact answered in a chat's sheet WHEN it is drawn THEN its row has one outline`() =
+        runComposeUiTest {
+            lookedOverSheetContent(withHeldAnswered)
+
+            onLookedOverSheet { seesOneOutlineAround(getString(Res.string.held_done_not_saved, dentist)) }
         }
 
     @Test

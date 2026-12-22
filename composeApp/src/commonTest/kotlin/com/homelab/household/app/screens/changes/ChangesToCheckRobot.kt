@@ -47,6 +47,7 @@ import com.homelab.household.app.resources.tool_card_month_dec
 import com.homelab.household.app.testing.FakeMembersHub
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.app.testing.TestApp
+import com.homelab.household.app.testing.outlinesLeftOf
 import com.homelab.household.data.datasource.local.InMemorySessionStorage
 import com.homelab.household.presentation.memories.ChangesToCheckAction
 import com.homelab.household.presentation.memories.ChangesToCheckUiState
@@ -138,6 +139,9 @@ class ChangesToCheckRobot(
         seesInList(getString(Res.string.changes_stored).uppercase(), atLeastOne = true)
         seesInList(getString(Res.string.changes_read).uppercase(), atLeastOne = true)
     }
+
+    /** The card holding [words] is flat: no line around it. */
+    fun seesNoOutlineAround(words: String) = assertEquals(0, test.outlinesLeftOf(words), "outlines around “$words”")
 
     suspend fun seesItWasReadIn(title: String) = seesSubstring(getString(Res.string.changes_source_title, title))
 
