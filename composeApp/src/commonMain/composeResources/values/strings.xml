@@ -1014,4 +1014,49 @@
     <string name="launch_local_network_chip">Access off</string>
     <string name="profile_local_network">Local network access</string>
     <string name="profile_local_network_caption">Can't reach your hub on home Wi-Fi</string>
+
+    <!-- Slice 7 · the dashboards' header -->
+    <string name="dashboard_section">· %1$s</string>
+
+    <!-- Slice 7 · Schedule: the household's week -->
+    <string name="schedule_everyone">Everyone</string>
+    <string name="schedule_today">Today</string>
+    <string name="schedule_tomorrow">Tomorrow</string>
+    <string name="schedule_this_week">This week</string>
+    <string name="schedule_next_week">Next week</string>
+    <string name="schedule_all_day">All day</string>
+    <!-- Where an event is and whose it is: "Home · both" when it is two people's. -->
+    <string name="schedule_place_and_owner">%1$s · %2$s</string>
+    <string name="schedule_both">both</string>
+    <!-- Dates: "Thu 7 Jan", "11 Jan", "7–13 Jan", "28 Jan – 3 Feb", "Wednesday 13 January", "Thursday 14". -->
+    <string name="schedule_date_short_weekday">%1$s %2$d %3$s</string>
+    <string name="schedule_date_short">%1$d %2$s</string>
+    <string name="schedule_dates_one_month">%1$d–%2$d %3$s</string>
+    <string name="schedule_dates_two_months">%1$d %2$s – %3$d %4$s</string>
+    <string name="schedule_date_long">%1$s %2$d %3$s</string>
+    <string name="schedule_date_long_same_month">%1$s %2$d</string>
+    <string name="schedule_quiet_anyone_from_today">Nothing on for anyone from today to %1$s.</string>
+    <string name="schedule_quiet_you_from_today">Nothing on for you from today to %1$s.</string>
+    <string name="schedule_quiet_member_from_today">Nothing on for %1$s from today to %2$s.</string>
+    <string name="schedule_quiet_anyone">Nothing on for anyone from %1$s to %2$s.</string>
+    <string name="schedule_quiet_you">Nothing on for you from %1$s to %2$s.</string>
+    <string name="schedule_quiet_member">Nothing on for %1$s from %2$s to %3$s.</string>
+    <string name="schedule_shares_nothing_title">%1$s shares no calendars</string>
+    <string name="schedule_shares_nothing_line">When %1$s shares a calendar, its events show here. Calendars %1$s keeps private stay hidden.</string>
+    <string name="schedule_not_connected">Your calendar isn’t connected</string>
+    <string name="schedule_not_connected_line">What the household shares shows below.</string>
+    <string name="schedule_none_readable_title">Couldn’t read any calendars</string>
+    <string name="schedule_none_readable_line">Your hub is fine, but none of the household’s calendars answered.</string>
+    <string name="schedule_next_week_failed">Couldn’t load the days after %1$s.</string>
+    <string name="schedule_unreachable">Can’t reach your hub.</string>
+    <string name="schedule_failed">Your hub didn’t answer properly.</string>
+    <string name="schedule_try_again">Try again</string>
+
+    <!-- Slice 7 · calendars that couldn't be read, on every screen that shows events -->
+    <string name="notice_unread_member">Couldn’t read %1$s’s %2$s calendar just now. Everything else is up to date.</string>
+    <string name="notice_unread_yours">Couldn’t read your %1$s calendar just now. Everything else is up to date.</string>
+    <string name="notice_unread_several">Couldn’t read %1$d calendars just now. Everything else is up to date.</string>
+    <string name="notice_unread_person">%1$s · %2$s</string>
+    <string name="notice_see_which">See which</string>
+    <string name="notice_hide">Hide</string>
 </resources>

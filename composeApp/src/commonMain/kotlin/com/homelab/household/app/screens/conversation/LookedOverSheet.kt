@@ -319,7 +319,7 @@ private fun SheetFailed(
             if (unreachable) Res.string.memories_offline_title else Res.string.memories_failed_title,
         ),
         line = stringResource(if (unreachable) Res.string.memories_offline_line else Res.string.memories_failed_line),
-        action = EmptyStateAction(stringResource(Res.string.memories_try_again), onRetry),
+        action = EmptyStateAction(stringResource(Res.string.memories_try_again), onClick = onRetry),
     )
 }
 

@@ -151,21 +151,35 @@ object ProposalDetailsDataMapper {
      * How an event repeats, from the hub's `repeat` object. A rule the card has no words for (hourly,
      * a day it can't read, no interval) is read as not repeating rather than shown wrong.
      */
-    private fun repeatOf(repeat: JsonObject): EventRepeat? {
-        val every = FREQUENCIES[repeat.text(FREQUENCY)?.lowercase()] ?: return null
-        val interval = repeat.int(INTERVAL) ?: 1
+    private fun repeatOf(repeat: JsonObject): EventRepeat? =
+        repeatOf(
+            frequency = repeat.text(FREQUENCY),
+            interval = repeat.int(INTERVAL) ?: 1,
+            days =
+                (repeat[DAYS] as? JsonArray).orEmpty().map { day ->
+                    (day as? JsonPrimitive)?.takeIf { it.isString }?.content
+                },
+            until = repeat.text(UNTIL),
+            count = repeat.int(COUNT),
+        )
+
+    /** The hub's words for a rule, wherever it sends one. Null for a rule this app has no words for. */
+    internal fun repeatOf(
+        frequency: String?,
+        interval: Int,
+        days: List<String?>,
+        until: String?,
+        count: Int?,
+    ): EventRepeat? {
+        val every = FREQUENCIES[frequency?.lowercase()] ?: return null
         if (interval < 1) return null
-        val weekdays =
-            (repeat[DAYS] as? JsonArray).orEmpty().map { day ->
-                val code = (day as? JsonPrimitive)?.takeIf { it.isString }?.content?.uppercase()
-                WEEKDAYS.indexOf(code).takeIf { it >= 0 } ?: return null
-            }
+        val weekdays = days.map { day -> WEEKDAYS.indexOf(day?.uppercase()).takeIf { it >= 0 } ?: return null }
         return EventRepeat(
             every = every,
             interval = interval,
             weekdays = weekdays,
-            until = repeat.text(UNTIL)?.let { momentOf(it, allDay = true) },
-            count = repeat.int(COUNT)?.takeIf { it > 0 },
+            until = until?.let { momentOf(it, allDay = true) },
+            count = count?.takeIf { it > 0 },
         )
     }
 

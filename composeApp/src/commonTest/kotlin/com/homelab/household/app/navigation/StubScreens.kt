@@ -172,10 +172,12 @@ class StubScreens : AppScreens {
     @Composable
     override fun Schedule(
         onProfile: () -> Unit,
+        onConnectCalendar: () -> Unit,
         tabs: @Composable () -> Unit,
     ) {
         Column {
             Text(SCHEDULE)
+            Text(CONNECT_FROM_SCHEDULE, modifier = Modifier.clickable { onConnectCalendar() })
             tabs()
         }
     }
@@ -427,6 +429,7 @@ class StubScreens : AppScreens {
         const val FIRST_RUN = "first run screen"
         const val HOME = "home screen"
         const val SCHEDULE = "schedule screen"
+        const val CONNECT_FROM_SCHEDULE = "connect a calendar from schedule"
         const val MY_SPACE = "my space screen"
         const val CHATS = "chats screen"
         const val NEW_CONVERSATION = "new conversation screen"

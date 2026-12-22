@@ -125,6 +125,7 @@ fun AppNavHost(
                 entry<Destination.Schedule> {
                     screens.Schedule(
                         onProfile = { backStack.add(Destination.Profile) },
+                        onConnectCalendar = { backStack.add(Destination.CalendarPicker) },
                         tabs = { backStack.Tabs(NavTab.Schedule) },
                     )
                 }

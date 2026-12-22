@@ -21,8 +21,10 @@ import com.homelab.household.app.theme.HearthTheme
 
 const val EMPTY_STATE_ICON_TAG = "EmptyStateIcon"
 
+/** [quiet] is for a way to try again rather than the thing to do here: outlined instead of filled. */
 class EmptyStateAction(
     val label: String,
+    val quiet: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -79,11 +81,12 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         if (action != null) {
-            PrimaryButton(
-                text = action.label,
-                onClick = action.onClick,
-                modifier = Modifier.padding(top = HearthTheme.spacing.sm),
-            )
+            val below = Modifier.padding(top = HearthTheme.spacing.sm)
+            if (action.quiet) {
+                SecondaryButton(text = action.label, onClick = action.onClick, modifier = below)
+            } else {
+                PrimaryButton(text = action.label, onClick = action.onClick, modifier = below)
+            }
         }
     }
 }

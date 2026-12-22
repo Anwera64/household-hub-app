@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -33,6 +34,9 @@ import com.homelab.household.app.theme.HearthTheme
  * Bars pad their own window insets, as Material 3's do; the content gets the insets only on a side
  * with no bar. [contentWindowInsets] includes the keyboard, so a form's footer rises above it.
  *
+ * A list passes under the [header], so the header sits on the canvas here, whatever it draws itself:
+ * nothing shows through it, and a tap on it doesn't reach a row behind it.
+ *
  * A tap anywhere a control doesn't take hides the keyboard. iOS has no back button to do it, and
  * its numeric keypad has no return key, so without this a field keeps the keyboard until the
  * screen is left. A field, button or chip consumes its own tap first and never reaches this, and
@@ -42,7 +46,7 @@ import com.homelab.household.app.theme.HearthTheme
 @Composable
 fun HearthScaffold(
     modifier: Modifier = Modifier,
-    header: @Composable () -> Unit = {},
+    header: (@Composable () -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
     gutter: Dp = HearthTheme.spacing.xl,
     contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
@@ -55,7 +59,10 @@ fun HearthScaffold(
         modifier = modifier
             .pointerInput(focusManager) { detectStillTaps { focusManager.clearFocus() } }
             .then(if (dragHidesKeyboard) Modifier.nestedScroll(scrollHidesKeyboard) else Modifier),
-        topBar = header,
+        topBar = {
+            // Without a header nothing is drawn: even an empty bar would take the window's inset from the content.
+            if (header != null) Surface(color = HearthTheme.colors.canvas) { header() }
+        },
         bottomBar = bottomBar,
         containerColor = HearthTheme.colors.canvas,
         contentWindowInsets = contentWindowInsets,

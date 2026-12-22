@@ -28,6 +28,7 @@ import com.homelab.household.presentation.profilepicker.ProfilePickerViewModel
 import com.homelab.household.presentation.removemember.RemoveMemberViewModel
 import com.homelab.household.presentation.resetpin.NewPinViewModel
 import com.homelab.household.presentation.resetpin.ResetCodeViewModel
+import com.homelab.household.presentation.schedule.ScheduleViewModel
 import com.homelab.household.presentation.secretunlock.SecretUnlockViewModel
 import com.homelab.household.presentation.whenagentsact.WhenAgentsActViewModel
 import org.koin.dsl.module
@@ -78,6 +79,7 @@ val presentationModule =
         factory { ProfileViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
         factory { WhenAgentsActViewModel(get(), get()) }
         factory { MembersViewModel(get(), get()) }
+        factory { ScheduleViewModel(get(), get(), get(), get(), get()) }
         factory { InviteCreateViewModel(get()) }
         factory { params -> PinApproveViewModel(member = params.get(), approvePinReset = get()) }
         factory { params -> PinForgotViewModel(member = params.get(), listMembers = get()) }

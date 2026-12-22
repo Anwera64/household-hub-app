@@ -11,6 +11,7 @@ import com.homelab.household.data.datasource.local.StoredSessionLocalDataSource
 import com.homelab.household.data.datasource.remote.KtorAgentRemoteDataSource
 import com.homelab.household.data.datasource.remote.KtorAuthRemoteDataSource
 import com.homelab.household.data.datasource.remote.KtorCalendarRemoteDataSource
+import com.homelab.household.data.datasource.remote.KtorHouseholdEventsRemoteDataSource
 import com.homelab.household.data.datasource.remote.KtorMembersRemoteDataSource
 import com.homelab.household.data.datasource.remote.KtorMemoryRemoteDataSource
 import com.homelab.household.data.datasource.remote.KtorSecretUnlockRemoteDataSource
@@ -21,6 +22,7 @@ import com.homelab.household.data.datasource.remote.KtorToolApprovalRemoteDataSo
 import com.homelab.household.data.datasource.remote.`interface`.AgentRemoteDataSource
 import com.homelab.household.data.datasource.remote.`interface`.AuthRemoteDataSource
 import com.homelab.household.data.datasource.remote.`interface`.CalendarRemoteDataSource
+import com.homelab.household.data.datasource.remote.`interface`.HouseholdEventsRemoteDataSource
 import com.homelab.household.data.datasource.remote.`interface`.MembersRemoteDataSource
 import com.homelab.household.data.datasource.remote.`interface`.MemoryRemoteDataSource
 import com.homelab.household.data.datasource.remote.`interface`.SecretUnlockRemoteDataSource
@@ -43,6 +45,7 @@ import com.homelab.household.data.network.telemetryHttpClient
 import com.homelab.household.data.repository.AgentRepositoryImpl
 import com.homelab.household.data.repository.AuthRepositoryImpl
 import com.homelab.household.data.repository.CalendarRepositoryImpl
+import com.homelab.household.data.repository.HouseholdEventsRepositoryImpl
 import com.homelab.household.data.repository.HubEventsRepositoryImpl
 import com.homelab.household.data.repository.LocalNetworkRepositoryImpl
 import com.homelab.household.data.repository.MembersRepositoryImpl
@@ -61,6 +64,7 @@ import com.homelab.household.domain.model.DeviceTimeZone
 import com.homelab.household.domain.repository.AgentRepository
 import com.homelab.household.domain.repository.AuthRepository
 import com.homelab.household.domain.repository.CalendarRepository
+import com.homelab.household.domain.repository.HouseholdEventsRepository
 import com.homelab.household.domain.repository.HubEventsRepository
 import com.homelab.household.domain.repository.LocalNetworkRepository
 import com.homelab.household.domain.repository.MembersRepository
@@ -161,6 +165,9 @@ val dataModule =
         single<SpaceRemoteDataSource> { KtorSpaceRemoteDataSource(get(), get<HubConfig>().baseUrl) }
         single<MemoryRemoteDataSource> { KtorMemoryRemoteDataSource(get(), get<HubConfig>().baseUrl) }
         single<CalendarRemoteDataSource> { KtorCalendarRemoteDataSource(get(), get<HubConfig>().baseUrl) }
+        single<HouseholdEventsRemoteDataSource> {
+            KtorHouseholdEventsRemoteDataSource(get(), get<HubConfig>().baseUrl)
+        }
         single<ToolApprovalRemoteDataSource> { KtorToolApprovalRemoteDataSource(get(), get<HubConfig>().baseUrl) }
         single { DefensiveSseStreamReader(get()) }
         single<ServerStatusRemoteDataSource> { KtorServerStatusRemoteDataSource(get(), get<HubConfig>().baseUrl) }
@@ -179,5 +186,6 @@ val dataModule =
         single<MemoryRepository> { MemoryRepositoryImpl(get()) }
         single<DeviceTimeZone> { DeviceTimeZone { deviceUtcOffsetSeconds(it.toEpochMilliseconds()) } }
         single<CalendarRepository> { CalendarRepositoryImpl(get()) }
+        single<HouseholdEventsRepository> { HouseholdEventsRepositoryImpl(get()) }
         single<ToolApprovalRepository> { ToolApprovalRepositoryImpl(get()) }
     }

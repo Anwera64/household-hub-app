@@ -1,5 +1,7 @@
 package com.homelab.household.app.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,6 +10,8 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -64,6 +68,23 @@ class HearthScaffoldRobot(
 
         assertEquals(top, content.top)
         assertEquals(root.bottom - bottom, content.bottom)
+    }
+
+    /** Nothing of the content shows through the header: every bit of it is [colour]. */
+    fun seesOnly(
+        colour: Color,
+        headerTag: String,
+    ) {
+        test.waitUntilExactlyOneExists(hasTestTag(headerTag), timeoutMillis = WAIT_MILLIS)
+        val pixels = test.onNodeWithTag(headerTag).captureToImage().toPixelMap()
+        val seen = buildSet { for (x in 0 until pixels.width) for (y in 0 until pixels.height) add(pixels[x, y]) }
+        assertEquals(setOf(colour), seen)
+    }
+
+    /** A finger lands on the header, on a spot that holds no control. */
+    fun tapsTheHeader(headerTag: String) {
+        test.waitUntilExactlyOneExists(hasTestTag(headerTag), timeoutMillis = WAIT_MILLIS)
+        test.onNodeWithTag(headerTag).performTouchInput { click() }
     }
 
     fun seesContentAt(
