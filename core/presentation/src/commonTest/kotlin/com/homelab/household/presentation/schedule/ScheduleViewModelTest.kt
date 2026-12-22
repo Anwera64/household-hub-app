@@ -18,6 +18,7 @@ import com.homelab.household.domain.usecase.GetHouseholdWeekUseCase
 import com.homelab.household.domain.usecase.ListHouseholdMembersUseCase
 import com.homelab.household.presentation.household.UnreadCalendars
 import com.homelab.household.presentation.household.UnreadPerson
+import com.homelab.household.presentation.memories.LocalEventTime
 import com.homelab.household.presentation.memories.LocalTime
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -174,6 +175,8 @@ class ScheduleViewModelTest {
             )
             assertEquals(
                 ScheduleRow(
+                    id = "Dinner together",
+                    occurrenceStart = null,
                     title = "Dinner together",
                     time = LocalTime(19, 30),
                     place = "Home",
@@ -521,6 +524,72 @@ class ScheduleViewModelTest {
                 viewModel.onAction(ScheduleAction.ConnectCalendar)
                 assertEquals(ScheduleEvent.ConnectCalendar, awaitItem())
             }
+        }
+
+    @Test
+    fun `GIVEN Schedule with an event WHEN the event is tapped THEN its details open`() =
+        runTest(testDispatcher) {
+            val viewModel = opened { onAction(ScheduleAction.OpenEvent("Dinner together", occurrenceStart = null)) }
+
+            val details = viewModel.state.openEvent
+            assertEquals("Dinner together", details?.title)
+            assertEquals(listOf("Emma", "Liam"), details?.owners?.map { it.name })
+        }
+
+    @Test
+    fun `GIVEN two dates of a repeating event WHEN the second is tapped THEN its details name that date`() =
+        runTest(testDispatcher) {
+            val first = Instant.parse("2027-01-07T18:30:00Z")
+            val second = Instant.parse("2027-01-09T18:30:00Z")
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } returns
+                week(
+                    dinner.copy(occurrenceStart = first),
+                    dinner.copy(start = second, end = second, occurrenceStart = second),
+                )
+
+            val viewModel = opened { onAction(ScheduleAction.OpenEvent("Dinner together", occurrenceStart = second)) }
+
+            assertEquals(9, viewModel.state.openEvent?.start?.day)
+        }
+
+    @Test
+    fun `GIVEN an event in the next week WHEN it is tapped THEN its details open`() =
+        runTest(testDispatcher) {
+            val viewModel = opened { onAction(ScheduleAction.LoadNextWeek) }
+
+            viewModel.onAction(ScheduleAction.OpenEvent("Swimming", occurrenceStart = null))
+
+            assertEquals("Swimming", viewModel.state.openEvent?.title)
+        }
+
+    @Test
+    fun `GIVEN an event's details open WHEN they are closed THEN Schedule shows without them`() =
+        runTest(testDispatcher) {
+            val viewModel = opened { onAction(ScheduleAction.OpenEvent("Dinner together", occurrenceStart = null)) }
+
+            viewModel.onAction(ScheduleAction.CloseEvent)
+
+            assertNull(viewModel.state.openEvent)
+            assertEquals(listOf("Dinner together", "Clinic run", "Studio jury"), viewModel.titles())
+        }
+
+    @Test
+    fun `GIVEN an event's details open WHEN Edit is tapped THEN the details close and a chat about the event is asked for`() =
+        runTest(testDispatcher) {
+            val viewModel = opened { onAction(ScheduleAction.OpenEvent("Dinner together", occurrenceStart = null)) }
+
+            viewModel.events.test {
+                viewModel.onAction(ScheduleAction.EditEvent)
+
+                assertEquals(
+                    ScheduleEvent.EditInChat(
+                        title = "Dinner together",
+                        start = LocalEventTime(isoDay = 4, day = 7, month = 1, time = LocalTime(19, 30)),
+                    ),
+                    awaitItem(),
+                )
+            }
+            assertNull(viewModel.state.openEvent)
         }
 
     private companion object {

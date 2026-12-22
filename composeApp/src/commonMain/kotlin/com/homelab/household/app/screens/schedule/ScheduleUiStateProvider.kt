@@ -1,6 +1,7 @@
 package com.homelab.household.app.screens.schedule
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import com.homelab.household.app.components.EventDetailsProvider
 import com.homelab.household.presentation.household.HouseholdPerson
 import com.homelab.household.presentation.household.UnreadCalendars
 import com.homelab.household.presentation.household.UnreadPerson
@@ -33,7 +34,15 @@ class ScheduleUiStateProvider : PreviewParameterProvider<ScheduleUiState> {
         time: LocalTime?,
         place: String,
         vararg owners: HouseholdPerson,
-    ) = ScheduleRow(title, time, place, owners.map { it.name }, owners.map { it.avatarColor })
+    ) = ScheduleRow(
+        id = title,
+        occurrenceStart = null,
+        title = title,
+        time = time,
+        place = place,
+        owners = owners.map { it.name },
+        colours = owners.map { it.avatarColor },
+    )
 
     private val week =
         ScheduleWeek.Days(
@@ -99,6 +108,7 @@ class ScheduleUiStateProvider : PreviewParameterProvider<ScheduleUiState> {
             "No calendar could be read" to ready.copy(status = ScheduleStatus.NoneReadable, weeks = emptyList()),
             "Hub unreachable" to ready.copy(status = ScheduleStatus.Unreachable, weeks = emptyList()),
             "The next week didn't load" to ready.copy(nextWeek = NextWeek.Failed(wednesday)),
+            "An event's details" to ready.copy(openEvent = EventDetailsProvider().values.first()),
         )
 
     override val values: Sequence<ScheduleUiState> = named.map { it.second }.asSequence()

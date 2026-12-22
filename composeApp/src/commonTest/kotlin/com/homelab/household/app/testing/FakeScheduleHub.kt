@@ -1,5 +1,6 @@
 package com.homelab.household.app.testing
 
+import com.homelab.household.domain.model.EventDate
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -26,6 +27,8 @@ class FakeScheduleHub {
         val day: Int,
         val hour: Int?,
         val place: String?,
+        val notes: String?,
+        val repeat: String?,
     )
 
     private val events = mutableListOf<Event>()
@@ -43,9 +46,16 @@ class FakeScheduleHub {
         hour: Int? = 18,
         place: String? = null,
         alsoOf: String? = null,
+        notes: String? = null,
+        weekly: Boolean = false,
     ) {
-        events += Event(listOfNotNull(owner, alsoOf), title, day, hour, place)
+        val repeat = if (weekly) """{"frequency":"weekly","interval":1}""" else null
+        events += Event(listOfNotNull(owner, alsoOf), title, day, hour, place, notes, repeat)
     }
+
+    /** The date [day] days from today, once the first week has been asked for. */
+    fun dateOf(day: Int): EventDate =
+        EventDate.fromEpochDay((today!! + day.days + 12.hours).epochSeconds / 1.days.inWholeSeconds)
 
     fun shares(
         member: String,
@@ -138,8 +148,9 @@ class FakeScheduleHub {
         val owners =
             event.owners.joinToString { """{"member_id":"$it","calendar_name":"Home","read_only":false}""" }
         val place = event.place?.let { "\"$it\"" }
+        val notes = event.notes?.let { "\"${it.replace("\n", "\\n")}\"" }
         return """{"id":"${event.title}","title":"${event.title}","start_time":"$starts","end_time":"$ends",
-            "location":$place,"is_all_day":$allDay,"owners":[$owners]}"""
+            "location":$place,"description":$notes,"repeat":${event.repeat},"is_all_day":$allDay,"owners":[$owners]}"""
     }
 
     private fun member(

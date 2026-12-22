@@ -289,9 +289,17 @@ private class SecretChatScreens : AppScreens by StubScreens() {
     @Composable
     override fun Conversation(
         sessionId: String?,
+        firstMessage: String?,
         onBack: () -> Unit,
         onConnectCalendar: () -> Unit,
         onAllMemories: () -> Unit,
         onUnlockSecretChats: (thenSend: Boolean) -> Unit,
-    ) = RealAppScreens.Conversation(sessionId, onBack, onConnectCalendar, onAllMemories, onUnlockSecretChats)
+    ) = RealAppScreens.Conversation(
+        sessionId,
+        firstMessage,
+        onBack,
+        onConnectCalendar,
+        onAllMemories,
+        onUnlockSecretChats,
+    )
 }

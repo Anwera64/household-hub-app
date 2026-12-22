@@ -1,8 +1,12 @@
 package com.homelab.household.presentation.schedule
 
+import com.homelab.household.presentation.eventdetails.EventDetails
 import com.homelab.household.presentation.household.HouseholdPerson
 import com.homelab.household.presentation.household.UnreadCalendars
+import com.homelab.household.presentation.memories.LocalEventTime
 import com.homelab.household.presentation.memories.LocalTime
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 data class ScheduleUiState(
     val status: ScheduleStatus = ScheduleStatus.Loading,
@@ -24,6 +28,8 @@ data class ScheduleUiState(
     val nextWeek: NextWeek = NextWeek.Waiting,
     /** The days whose cards stand empty while the first week is on its way. */
     val arriving: List<DayHeading> = emptyList(),
+    /** The event that was tapped, while its details are open over the rest. */
+    val openEvent: EventDetails? = null,
 )
 
 sealed interface ScheduleStatus {
@@ -101,8 +107,14 @@ data class ScheduleDate(
     val month: Int,
 )
 
-/** One event on one day. [time] is null when it is on all day. */
+/**
+ * One event on one day. [time] is null when it is on all day. [id] and [occurrenceStart] say which event
+ * it is, and which date of it when it repeats.
+ */
+@OptIn(ExperimentalTime::class)
 data class ScheduleRow(
+    val id: String,
+    val occurrenceStart: Instant?,
     val title: String,
     val time: LocalTime?,
     val place: String?,
@@ -115,4 +127,10 @@ sealed interface ScheduleEvent {
     data object Profile : ScheduleEvent
 
     data object ConnectCalendar : ScheduleEvent
+
+    /** A new chat that asks to change the event with this [title], on the date it [start]s. */
+    data class EditInChat(
+        val title: String,
+        val start: LocalEventTime,
+    ) : ScheduleEvent
 }

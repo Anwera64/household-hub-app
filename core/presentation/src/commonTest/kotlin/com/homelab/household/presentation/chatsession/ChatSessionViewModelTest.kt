@@ -2902,6 +2902,81 @@ class ChatSessionViewModelTest {
             assertEquals("Papers, references, reading long PDFs properly.", state.agentTagline)
         }
 
+    // ---- a chat that opens with its first message ---------------------------
+
+    private val editDinner = "I want to change “Dinner together” on Thu 7 Jan at 19:30."
+
+    /** The hub lists its agents, starts chats and answers them. */
+    private fun hubAnswers() {
+        everySuspend { listAgentsUseCase() } returns listOf(researcher, coordinator)
+        everySuspend { createSessionUseCase(any(), any(), any()) } returns
+            ConversationSession(id = "s-1", userId = "u-1")
+        every { streamChatTurnUseCase("s-1", any(), any()) } returns
+            flowOf(ChatStreamEvent.Done(messageId = "m-1", assistantContent = "What should change?"))
+    }
+
+    @Test
+    fun `GIVEN a new chat with a first message WHEN it opens THEN the message is sent to the default agent`() =
+        runTest(testDispatcher) {
+            hubAnswers()
+
+            viewModel.open(null, firstMessage = editDinner)
+            advanceUntilIdle()
+
+            verifySuspend(VerifyMode.exactly(1)) { createSessionUseCase("agent-coord", any(), any()) }
+            verify(VerifyMode.exactly(1)) { streamChatTurnUseCase("s-1", editDinner, any()) }
+            assertEquals("", viewModel.uiState.value.composerText)
+        }
+
+    @Test
+    fun `GIVEN a new chat with a first message WHEN its agent isn't chosen yet THEN the words wait in the message box`() =
+        runTest(testDispatcher) {
+            hubAnswers()
+
+            viewModel.open(null, firstMessage = editDinner)
+
+            assertEquals(editDinner, viewModel.uiState.value.composerText)
+        }
+
+    @Test
+    fun `GIVEN a first message already sent WHEN the chat is shown again THEN it isn't sent twice`() =
+        runTest(testDispatcher) {
+            hubAnswers()
+            viewModel.open(null, firstMessage = editDinner)
+            advanceUntilIdle()
+
+            viewModel.open(null, firstMessage = editDinner)
+            advanceUntilIdle()
+
+            verify(VerifyMode.exactly(1)) { streamChatTurnUseCase(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN a first message sent by hand before the agents load WHEN they load THEN it isn't sent twice`() =
+        runTest(testDispatcher) {
+            hubAnswers()
+            viewModel.open(null, firstMessage = editDinner)
+
+            viewModel.onAction(ChatSessionAction.Send(editDinner))
+            advanceUntilIdle()
+
+            verify(VerifyMode.exactly(1)) { streamChatTurnUseCase(any(), any(), any()) }
+        }
+
+    @Test
+    fun `GIVEN an unreachable hub WHEN a chat with a first message opens THEN it says so and the words stay in the message box`() =
+        runTest(testDispatcher) {
+            everySuspend { listAgentsUseCase() } throws ServerOfflineException("no route")
+            everySuspend { getAgentUseCase("assistant") } throws ServerOfflineException("no route")
+
+            viewModel.open(null, firstMessage = editDinner)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(ChatProblem.StartChat(unreachable = true), state.problem)
+            assertEquals(editDinner, state.composerText)
+        }
+
     /** Back from a screen it opened, such as connecting a calendar: the chat is where it was left. */
     @Test
     fun `GIVEN a new chat under way WHEN the screen opens it again THEN it is kept and not started over`() =

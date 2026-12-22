@@ -50,6 +50,10 @@ class AppNavHostRobot(
 
     fun tapsConnectOnSchedule() = tapsText(StubScreens.CONNECT_FROM_SCHEDULE)
 
+    fun tapsEditOnSchedule() = tapsText(StubScreens.EDIT_FROM_SCHEDULE)
+
+    fun seesTheEditMessage() = seesText(StubScreens.EDIT_MESSAGE)
+
     fun seesTheCalendarPicker() = seesText(StubScreens.CALENDAR_PICKER)
 
     fun seesTheInviteCode() = seesText(StubScreens.INVITE_CODE)

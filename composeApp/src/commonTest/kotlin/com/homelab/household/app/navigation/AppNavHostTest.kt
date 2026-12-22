@@ -648,6 +648,40 @@ class AppNavHostTest {
         }
 
     @Test
+    fun `GIVEN Schedule WHEN Edit is tapped on an event and then Back THEN a new chat opens with the message and Schedule is back`() =
+        runComposeUiTest {
+            onAppNavHost {
+                backStack[0] = Destination.Schedule
+                appNavHost(StubScreens(), backStack, session)
+
+                tapsEditOnSchedule()
+                seesANewConversation()
+                seesTheEditMessage()
+                tapsBack()
+
+                seesSchedule()
+                assertEquals(listOf(Destination.Schedule), backStack.toList())
+            }
+        }
+
+    @Test
+    fun `GIVEN a hub with no agent to talk to WHEN Edit is tapped on an event THEN the chat keeps the words in its message box`() {
+        val hub = FakeScheduleHub()
+        hub.hasOn(EMMA, "Studio jury", day = 0)
+
+        runScreenTest {
+            scheduleInTheApp(hub, backStack, session)
+
+            onAppNavHost { tapsTheScheduleTab() }
+            onSchedule {
+                opensEvent("Studio jury")
+                editsEvent()
+                seesAskedToChange("Studio jury", hub.dateOf(day = 0), at = "18:00")
+            }
+        }
+    }
+
+    @Test
     fun `GIVEN home WHEN the raised plus is tapped THEN a new conversation opens over home`() =
         runComposeUiTest {
             onAppNavHost {

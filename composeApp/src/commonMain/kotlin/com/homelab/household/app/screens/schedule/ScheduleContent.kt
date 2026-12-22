@@ -42,6 +42,7 @@ import com.homelab.household.app.components.AgendaRow
 import com.homelab.household.app.components.BentoCard
 import com.homelab.household.app.components.EmptyState
 import com.homelab.household.app.components.EmptyStateAction
+import com.homelab.household.app.components.EventDetailsSheet
 import com.homelab.household.app.components.HearthBottomNav
 import com.homelab.household.app.components.HearthScaffold
 import com.homelab.household.app.components.NavTab
@@ -121,6 +122,13 @@ fun ScheduleContent(
             ScheduleList(state, onAction, padding)
         }
     }
+    state.openEvent?.let { details ->
+        EventDetailsSheet(
+            details = details,
+            onEdit = { onAction(ScheduleAction.EditEvent) },
+            onDismiss = { onAction(ScheduleAction.CloseEvent) },
+        )
+    }
 }
 
 @Composable
@@ -178,7 +186,7 @@ private fun LazyListScope.weeks(
 
             is ScheduleWeek.Days -> {
                 week.days.forEachIndexed { index, day ->
-                    item(key = dayKey(position, index)) { DayCard(day) }
+                    item(key = dayKey(position, index)) { DayCard(day, onAction) }
                 }
             }
         }
@@ -365,14 +373,22 @@ private fun DaySection(
 )
 
 @Composable
-private fun DayCard(day: ScheduleDay) =
-    DaySection(day.heading) {
-        BentoCard(modifier = Modifier.fillMaxWidth()) {
-            day.rows.forEach { row ->
-                AgendaRow(time = timeWords(row), title = row.title, place = placeWords(row), colours = row.colours)
-            }
+private fun DayCard(
+    day: ScheduleDay,
+    onAction: (ScheduleAction) -> Unit,
+) = DaySection(day.heading) {
+    BentoCard(modifier = Modifier.fillMaxWidth()) {
+        day.rows.forEach { row ->
+            AgendaRow(
+                time = timeWords(row),
+                title = row.title,
+                place = placeWords(row),
+                colours = row.colours,
+                onClick = { onAction(ScheduleAction.OpenEvent(row.id, row.occurrenceStart)) },
+            )
         }
     }
+}
 
 @Composable
 private fun QuietWeek(week: ScheduleWeek.Quiet) =

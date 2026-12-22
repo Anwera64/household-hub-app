@@ -25,6 +25,10 @@ data class HearthSizes(
     val iconXxl: Dp = 32.dp,
     /** On a [tileHero]. */
     val iconHero: Dp = 40.dp,
+    /** How wide an event's details keep the names of their rows, so what they say lines up. */
+    val detailLabel: Dp = 80.dp,
+    /** The gap cut around a face that overlaps the one before it. */
+    val avatarRing: Dp = 1.5.dp,
     /** The floor for anything tappable, and a text field's height. */
     val touchTarget: Dp = 48.dp,
     /** Button height, and the raised +. */

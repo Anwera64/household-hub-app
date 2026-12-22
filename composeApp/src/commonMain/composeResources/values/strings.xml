@@ -1059,4 +1059,26 @@
     <string name="notice_unread_person">%1$s · %2$s</string>
     <string name="notice_see_which">See which</string>
     <string name="notice_hide">Hide</string>
+
+    <!-- Slice 7 · an event's details, on every screen that shows events -->
+    <string name="event_details_when">When</string>
+    <string name="event_details_repeats">Repeats</string>
+    <string name="event_details_where">Where</string>
+    <string name="event_details_whose">Whose</string>
+    <string name="event_details_calendar">Calendar</string>
+    <string name="event_details_notes">NOTES</string>
+    <string name="event_details_edit">Edit</string>
+    <!-- "Thu 7 Jan · 19:30–21:00", "Fri 8 Jan · all day", "Fri 8 Jan – Sun 10 Jan · all day", "Thu 7 Jan · 22:00 – Fri 8 Jan · 02:00". -->
+    <string name="event_details_day_and_time">%1$s · %2$s</string>
+    <string name="event_details_times">%1$s–%2$s</string>
+    <string name="event_details_all_day">%1$s · all day</string>
+    <string name="event_details_from_to">%1$s – %2$s</string>
+    <string name="event_details_only_owner">On %1$s’s calendar. Only %1$s can change it.</string>
+    <!-- "On Liam’s and Marta’s calendars. Only they can change it." -->
+    <string name="event_details_only_owners">On %1$s calendars. Only they can change it.</string>
+    <string name="event_details_possessive">%1$s’s</string>
+    <string name="event_details_read_only">This calendar is read only.</string>
+    <!-- What Edit sends to the agent in a new chat. -->
+    <string name="event_edit_message">I want to change “%1$s” on %2$s at %3$s.</string>
+    <string name="event_edit_message_all_day">I want to change “%1$s” on %2$s.</string>
 </resources>

@@ -11,6 +11,7 @@ import com.homelab.household.domain.usecase.GetCurrentUserUseCase
 import com.homelab.household.domain.usecase.GetHouseholdWeekUseCase
 import com.homelab.household.domain.usecase.ListHouseholdMembersUseCase
 import com.homelab.household.domain.util.runCatchingSafe
+import com.homelab.household.presentation.eventdetails.EventDetailsMapper
 import com.homelab.household.presentation.household.noneReadable
 import com.homelab.household.presentation.household.toPerson
 import com.homelab.household.presentation.household.unreadCalendars
@@ -60,6 +61,9 @@ class ScheduleViewModel(
             ScheduleAction.LoadNextWeek -> loadNextWeek()
             ScheduleAction.ToggleUnreadable -> _uiState.update { it.copy(namesUnread = !it.namesUnread) }
             ScheduleAction.Retry -> refresh()
+            is ScheduleAction.OpenEvent -> openEvent(action)
+            ScheduleAction.EditEvent -> editEvent()
+            ScheduleAction.CloseEvent -> _uiState.update { it.copy(openEvent = null) }
             ScheduleAction.ConnectCalendar -> _events.trySend(ScheduleEvent.ConnectCalendar)
             ScheduleAction.OpenProfile -> _events.trySend(ScheduleEvent.Profile)
         }
@@ -116,6 +120,21 @@ class ScheduleViewModel(
 
     private fun choose(memberId: String?) =
         _uiState.update { state -> shown(state.copy(chosen = state.people.firstOrNull { it.id == memberId })) }
+
+    private fun openEvent(tapped: ScheduleAction.OpenEvent) {
+        val event =
+            answers
+                .flatMap { it.events }
+                .firstOrNull { it.id == tapped.id && it.occurrenceStart == tapped.occurrenceStart } ?: return
+        _uiState.update { it.copy(openEvent = EventDetailsMapper(it.people, deviceTimeZone).toDetails(event)) }
+    }
+
+    /** The details close first, so Back from the chat finds Schedule without them. */
+    private fun editEvent() {
+        val event = _uiState.value.openEvent ?: return
+        _uiState.update { it.copy(openEvent = null) }
+        _events.trySend(ScheduleEvent.EditInChat(title = event.title, start = event.start))
+    }
 
     private fun loadNextWeek() {
         val state = _uiState.value
