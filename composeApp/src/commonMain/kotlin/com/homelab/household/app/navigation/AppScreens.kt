@@ -26,6 +26,7 @@ import com.homelab.household.app.screens.profilepicker.ProfilePickerScreen
 import com.homelab.household.app.screens.removemember.RemoveMemberScreen
 import com.homelab.household.app.screens.resetpin.NewPinScreen
 import com.homelab.household.app.screens.resetpin.ResetCodeScreen
+import com.homelab.household.app.screens.schedule.ScheduleScreen
 import com.homelab.household.app.screens.secretunlock.SecretUnlockScreen
 import com.homelab.household.app.screens.whenagentsact.WhenAgentsActScreen
 import com.homelab.household.domain.model.CalendarProvider
@@ -97,6 +98,7 @@ interface AppScreens {
 
     @Composable fun Schedule(
         onProfile: () -> Unit,
+        onConnectCalendar: () -> Unit,
         tabs: @Composable () -> Unit,
     )
 
@@ -290,9 +292,10 @@ object RealAppScreens : AppScreens {
     @Composable
     override fun Schedule(
         onProfile: () -> Unit,
+        onConnectCalendar: () -> Unit,
         tabs: @Composable () -> Unit,
     ) {
-        HomePlaceholderScreen(onProfile = onProfile, tabs = tabs)
+        ScheduleScreen(onProfile = onProfile, onConnectCalendar = onConnectCalendar, tabs = tabs)
     }
 
     @Composable

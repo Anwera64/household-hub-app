@@ -48,6 +48,8 @@ class AppNavHostRobot(
 
     fun seesANewConversation() = seesText(StubScreens.NEW_CONVERSATION)
 
+    fun tapsConnectOnSchedule() = tapsText(StubScreens.CONNECT_FROM_SCHEDULE)
+
     fun seesTheCalendarPicker() = seesText(StubScreens.CALENDAR_PICKER)
 
     fun seesTheInviteCode() = seesText(StubScreens.INVITE_CODE)

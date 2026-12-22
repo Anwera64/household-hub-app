@@ -4,6 +4,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.navigation3.runtime.NavKey
+import com.homelab.household.app.screens.schedule.onSchedule
+import com.homelab.household.app.screens.schedule.scheduleInTheApp
+import com.homelab.household.app.testing.FakeScheduleHub
+import com.homelab.household.app.testing.FakeScheduleHub.Companion.EMMA
+import com.homelab.household.app.testing.runScreenTest
 import com.homelab.household.domain.model.CalendarProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -608,6 +613,36 @@ class AppNavHostTest {
                 tapsTheScheduleTab()
 
                 // Otherwise Back would walk the tabs you happened to visit instead of leaving.
+                assertEquals(listOf(Destination.Schedule), backStack.toList())
+            }
+        }
+
+    @Test
+    fun `GIVEN the Schedule tab WHEN it is opened THEN Schedule shows`() {
+        val hub = FakeScheduleHub()
+        hub.hasOn(EMMA, "Studio jury", day = 0)
+
+        runScreenTest {
+            scheduleInTheApp(hub, backStack, session)
+
+            onAppNavHost { tapsTheScheduleTab() }
+            onSchedule { seesEvent("Studio jury") }
+        }
+    }
+
+    @Test
+    fun `GIVEN Schedule WHEN a calendar is connected from its card THEN Schedule is the only screen left on the stack`() =
+        runComposeUiTest {
+            onAppNavHost {
+                backStack[0] = Destination.Schedule
+                appNavHost(StubScreens(), backStack, session)
+
+                tapsConnectOnSchedule()
+                tapsPickApple()
+                tapsCalendarConnected()
+                tapsCalendarsChosen()
+
+                seesSchedule()
                 assertEquals(listOf(Destination.Schedule), backStack.toList())
             }
         }
