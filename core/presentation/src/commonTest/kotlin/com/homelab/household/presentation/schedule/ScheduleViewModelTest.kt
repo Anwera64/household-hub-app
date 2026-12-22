@@ -186,6 +186,23 @@ class ScheduleViewModelTest {
         }
 
     @Test
+    fun `GIVEN a shared event the hub lists Liam first on WHEN Schedule opens THEN its colours follow the chips`() =
+        runTest(testDispatcher) {
+            val lunch = event("Lunch", "2027-01-07T12:00:00Z", "liam", "emma")
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } returns week(lunch)
+
+            val row =
+                assertIs<ScheduleWeek.Days>(opened().state.weeks.single())
+                    .days
+                    .single()
+                    .rows
+                    .single()
+
+            assertEquals(listOf("Emma", "Liam"), row.owners)
+            assertEquals(listOf("#3C6E4E", "#C05638"), row.colours)
+        }
+
+    @Test
     fun `GIVEN an all-day event over three days WHEN Schedule opens THEN it is first on each of them with no time`() =
         runTest(testDispatcher) {
             val stay =

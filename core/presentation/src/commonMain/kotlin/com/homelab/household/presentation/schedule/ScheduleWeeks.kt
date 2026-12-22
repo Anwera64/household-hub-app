@@ -117,7 +117,8 @@ internal class ScheduleWeeks(
         event: HouseholdEvent,
         day: Long,
     ): ScheduleRow {
-        val owners = event.owners.mapNotNull { owner -> people.firstOrNull { it.id == owner.memberId } }.distinct()
+        // In the chips' order, whichever order the hub lists them in.
+        val owners = people.filter { person -> event.owners.any { it.memberId == person.id } }
         return ScheduleRow(
             title = event.title,
             time =
