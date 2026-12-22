@@ -74,3 +74,11 @@ kotlin {
 compose.resources {
     packageOfResClass = "com.homelab.household.app.resources"
 }
+
+// The robots read Material's own picker labels ("21 hours", "Sunday, October 4, 2026"), and
+// Material takes them from the JVM's language, which follows the machine's. Pin it to English so
+// the tests pass on a machine in any language.
+tasks.withType<Test>().configureEach {
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
+}
