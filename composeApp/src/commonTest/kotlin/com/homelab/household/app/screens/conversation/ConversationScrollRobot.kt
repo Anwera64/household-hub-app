@@ -1,8 +1,10 @@
 package com.homelab.household.app.screens.conversation
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.waitUntilExactlyOneExists
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.secret_offer_accept
 import org.jetbrains.compose.resources.getString
+import kotlin.test.assertTrue
 
 /** What the transcript shows as it fills, and the person scrolling back through it. */
 @OptIn(ExperimentalTestApi::class)
@@ -47,6 +50,24 @@ class ConversationScrollRobot(
     fun scrollsBackToTheStart() {
         test.onNodeWithTag(CONVERSATION_TRANSCRIPT_TAG).performScrollToIndex(0)
     }
+
+    /** The bottom of [text] is on screen, above the composer: not only its first lines. */
+    fun seesTheLastLineOf(text: String) {
+        val answer = test.onNodeWithText(text).getUnclippedBoundsInRoot()
+        val transcript = test.onNodeWithTag(CONVERSATION_TRANSCRIPT_TAG).getUnclippedBoundsInRoot()
+        assertTrue(
+            answer.bottom <= transcript.bottom && answer.bottom > transcript.top,
+            "The answer ends at ${answer.bottom}, outside the transcript $transcript",
+        )
+    }
+
+    /** How far down the chat is scrolled. */
+    fun scrolledTo(): Float =
+        test
+            .onNodeWithTag(CONVERSATION_TRANSCRIPT_TAG)
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+            .value()
 
     private companion object {
         const val WAIT_MILLIS = 5_000L

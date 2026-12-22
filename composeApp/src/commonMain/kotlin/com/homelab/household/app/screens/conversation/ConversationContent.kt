@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -109,6 +110,7 @@ import com.homelab.household.presentation.chatsession.ChatSessionUiState
 import com.homelab.household.presentation.chatsession.LoadFailure
 import com.homelab.household.presentation.chatsession.TurnState
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
@@ -120,6 +122,22 @@ private const val SECRET_OFFER_KEY = "secret-offer"
 
 /** The answer being written, as the end of the transcript; its item has no key of its own. */
 private const val TURN_KEY = "turn"
+
+/** Where the transcript is scrolled to, and how many rows it was laid out around there. */
+private data class TranscriptPlace(
+    val firstRow: Int,
+    val offset: Int,
+    val rowCount: Int,
+)
+
+private fun LazyListState.placeAmong(rowCount: Int) =
+    TranscriptPlace(firstVisibleItemIndex, firstVisibleItemScrollOffset, rowCount)
+
+/** Whether the last of [rowCount] rows is on screen, even partly, or null before there is any layout to ask. */
+private fun LazyListState.showsLastOf(rowCount: Int): Boolean? =
+    layoutInfo.visibleItemsInfo
+        .lastOrNull()
+        ?.let { it.index >= rowCount - 1 }
 
 /**
  * A conversation, and a new one — the same screen.
@@ -181,6 +199,15 @@ fun ConversationContent(
     // What the transcript ended on then: the answer being written, or its last row.
     var seenEnd by remember { mutableStateOf<Any?>(null) }
 
+    // Where the list was when its end was last on screen. The keyboard shortens the list from below
+    // without scrolling it, so a short last row goes out of sight while the list is still here.
+    var endSeenAt by remember { mutableStateOf<TranscriptPlace?>(null) }
+    LaunchedEffect(transcript) {
+        snapshotFlow { transcript.placeAmong(seenCount).takeIf { transcript.showsLastOf(seenCount) == true } }
+            .filterNotNull()
+            .collect { endSeenAt = it }
+    }
+
     // Counted from the state rather than read off the layout, because the first pass runs before
     // there is any layout to read and the answer is already on screen by then.
     val turnIsDrawn = state.streamingMessage != null || state.turnState == TurnState.Failed
@@ -225,11 +252,11 @@ fun ConversationContent(
         //
         // Nothing visible yet means nothing has been scrolled away from, so it follows: that is
         // how a conversation opens on its newest message.
-        val lastVisible =
-            transcript.layoutInfo.visibleItemsInfo
-                .lastOrNull()
-                ?.index
-        val atEnd = lastVisible == null || lastVisible >= seenCount - 1
+        //
+        // Only scrolling leaves the end. The keyboard opening can hide the last row, but the list
+        // hasn't moved since that row was on screen, so it still counts as being there.
+        val atEnd =
+            transcript.showsLastOf(seenCount) != false || transcript.placeAmong(seenCount) == endSeenAt
         // Rows that came or went above the end, like a secret part opening or folding back, are not
         // new talk. The list keeps its place by key, and following would snap the view away from
         // the part just opened.
@@ -241,6 +268,10 @@ fun ConversationContent(
         // down; return to the bottom and it picks the thread up again. Forcing it would make a
         // long answer impossible to read back while it is still being written.
         if (!atEnd || onlyTheMiddleChanged) return@LaunchedEffect
+
+        // On its way to the new end: if another change restarts this before it scrolls, the list
+        // still counts as being there.
+        endSeenAt = transcript.placeAmong(itemCount)
 
         // Wait until the list has actually measured these items. Opening a conversation delivers
         // the whole transcript in one go, and a scroll asked for before there is any layout lands
