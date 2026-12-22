@@ -82,6 +82,7 @@ private val fixedSegments =
         "chat",
         "decision",
         "decline",
+        "events",
         "google",
         "health",
         "held",

@@ -29,6 +29,7 @@ import com.homelab.household.domain.usecase.GetCalendarUseCase
 import com.homelab.household.domain.usecase.GetChangesToCheckUseCase
 import com.homelab.household.domain.usecase.GetCurrentUserUseCase
 import com.homelab.household.domain.usecase.GetHouseholdSpaceUseCase
+import com.homelab.household.domain.usecase.GetHouseholdWeekUseCase
 import com.homelab.household.domain.usecase.GetHubHostUseCase
 import com.homelab.household.domain.usecase.GetLocalNetworkStatusUseCase
 import com.homelab.household.domain.usecase.GetLookedOverUseCase
@@ -96,6 +97,7 @@ import com.homelab.household.domain.usecase.impl.GetCalendarUseCaseImpl
 import com.homelab.household.domain.usecase.impl.GetChangesToCheckUseCaseImpl
 import com.homelab.household.domain.usecase.impl.GetCurrentUserUseCaseImpl
 import com.homelab.household.domain.usecase.impl.GetHouseholdSpaceUseCaseImpl
+import com.homelab.household.domain.usecase.impl.GetHouseholdWeekUseCaseImpl
 import com.homelab.household.domain.usecase.impl.GetHubHostUseCaseImpl
 import com.homelab.household.domain.usecase.impl.GetLocalNetworkStatusUseCaseImpl
 import com.homelab.household.domain.usecase.impl.GetLookedOverUseCaseImpl
@@ -258,6 +260,7 @@ val domainModule =
         factory<GetCalendarSourcesUseCase> { GetCalendarSourcesUseCaseImpl(get()) }
         factory<PickCalendarsUseCase> { PickCalendarsUseCaseImpl(get()) }
         factory<StartGoogleCalendarSignInUseCase> { StartGoogleCalendarSignInUseCaseImpl(get()) }
+        factory<GetHouseholdWeekUseCase> { GetHouseholdWeekUseCaseImpl(get(), get()) }
 
         // Which writes agents do without asking
         factory<GetToolApprovalsUseCase> { GetToolApprovalsUseCaseImpl(get()) }
