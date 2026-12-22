@@ -72,6 +72,20 @@ class ScheduleScreenTest {
     }
 
     @Test
+    fun `GIVEN a full week WHEN it is scrolled THEN the events disappear behind the header`() {
+        hasAFullWeek()
+
+        runScreenTest {
+            scheduleScreen(hub)
+
+            onSchedule {
+                seesEvent("Breakfast 0")
+                scrollsBehindTheHeaderTo("Supper 6")
+            }
+        }
+    }
+
+    @Test
     fun `GIVEN a full week WHEN its end is reached THEN the next week loads below it`() {
         hasAFullWeek()
 

@@ -1,5 +1,7 @@
 package com.homelab.household.app.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,13 +24,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.homelab.household.app.platform.LocalDragHidesKeyboard
 import com.homelab.household.app.testing.StillTheme
+import com.homelab.household.app.theme.HearthTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * Screens scroll: the content region moves, header and navigation stay pinned (design notes §2).
@@ -84,6 +89,38 @@ class HearthScaffoldTest {
                 seesText("Chat 499")
                 seesText("Chats")
             }
+        }
+
+    @Test
+    fun `GIVEN a header that paints nothing of its own WHEN the list is scrolled THEN no row shows through it`() =
+        runComposeUiTest {
+            var canvas = Color.Unspecified
+            setContent {
+                StillTheme {
+                    canvas = HearthTheme.colors.canvas
+                    ListUnderAHeader()
+                }
+            }
+
+            onHearthScaffold {
+                scrollsTheListTo("list", 20)
+
+                seesOnly(canvas, headerTag = "header")
+            }
+        }
+
+    @Test
+    fun `GIVEN a row scrolled under the header WHEN the header is tapped THEN the row is not`() =
+        runComposeUiTest {
+            var taps = 0
+            setContent { StillTheme { ListUnderAHeader(onRow = { taps++ }) } }
+
+            onHearthScaffold {
+                scrollsTheListTo("list", 20)
+                tapsTheHeader("header")
+            }
+
+            assertEquals(0, taps)
         }
 
     @Test
@@ -225,6 +262,33 @@ class HearthScaffoldTest {
         const val FIELD = "field"
         const val EMPTY = "empty"
         const val FORM = "form"
+    }
+}
+
+/** Tappable red rows, edge to edge, passing under a header that is only a space. */
+@Composable
+private fun ListUnderAHeader(onRow: () -> Unit = {}) {
+    HearthScaffold(
+        header = {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .testTag("header"),
+            )
+        },
+    ) { padding ->
+        LazyColumn(modifier = Modifier.testTag("list"), contentPadding = padding) {
+            items(100) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .background(Color.Red)
+                        .clickable(onClick = onRow),
+                )
+            }
+        }
     }
 }
 

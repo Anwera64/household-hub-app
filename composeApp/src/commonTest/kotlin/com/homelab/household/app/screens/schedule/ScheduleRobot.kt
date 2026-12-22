@@ -3,11 +3,13 @@ package com.homelab.household.app.screens.schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -31,6 +33,7 @@ import com.homelab.household.app.navigation.RealAppScreens
 import com.homelab.household.app.navigation.StubScreens
 import com.homelab.household.app.navigation.StubSession
 import com.homelab.household.app.resources.Res
+import com.homelab.household.app.resources.app_name
 import com.homelab.household.app.resources.calendar_connect
 import com.homelab.household.app.resources.memories_month_jan
 import com.homelab.household.app.resources.notice_hide
@@ -66,6 +69,7 @@ import com.homelab.household.domain.util.runCatchingSafe
 import com.homelab.household.presentation.schedule.ScheduleAction
 import com.homelab.household.presentation.schedule.ScheduleUiState
 import org.jetbrains.compose.resources.getString
+import kotlin.test.assertContentEquals
 
 /** Schedule as the person sees it: whose events, on which days, and what is missing from them. */
 @OptIn(ExperimentalTestApi::class)
@@ -109,6 +113,20 @@ class ScheduleRobot(
         test.waitUntilExactlyOneExists(hasScrollToNodeAction(), timeoutMillis = WAIT_MILLIS)
         test.onNode(hasScrollToNodeAction()).performScrollToNode(hasAnyDescendant(hasText(title)) or hasText(title))
     }
+
+    /** Scrolls to [title], with the app's name above the list looking just as it did before. */
+    suspend fun scrollsBehindTheHeaderTo(title: String) {
+        val before = appNamePixels()
+        scrollsTo(title)
+        assertContentEquals(before, appNamePixels(), "The list shows through the header")
+    }
+
+    private suspend fun appNamePixels() =
+        test
+            .onNodeWithText(getString(Res.string.app_name))
+            .captureToImage()
+            .toPixelMap()
+            .buffer
 
     suspend fun scrollsToTheEnd() = scrollsTo(getString(Res.string.schedule_try_again))
 
