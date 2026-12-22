@@ -17,6 +17,7 @@ import com.homelab.household.app.components.BentoCard
 import com.homelab.household.app.components.ChipVariant
 import com.homelab.household.app.components.HearthChip
 import com.homelab.household.app.components.SecondaryButton
+import com.homelab.household.app.components.cardOutline
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.changes_failed
 import com.homelab.household.app.resources.changes_saving
@@ -41,8 +42,9 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * A fact not saved yet (canvas MemHeldProposals, MemHeldAnswered): the sentence an agent read in a
  * chat holding a private message, the rule for answering, and Don't save · Save, neither one nudged.
- * [showSource] is off in the chat sheet, where the chat is the one already open. Once answered it
- * becomes a short row with Undo, as a change card does.
+ * [showSource] is off in the chat sheet, where the chat is the one already open, and [outlined] is on
+ * there: the sheet's ground is the card's own colour. Once answered it becomes a short row with Undo,
+ * as a change card does.
  */
 @Composable
 internal fun HeldCard(
@@ -51,10 +53,22 @@ internal fun HeldCard(
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
     showSource: Boolean = true,
+    outlined: Boolean = false,
 ) {
     when (val status = row.status) {
-        is HeldStatus.Done -> HeldDoneRow(row = row, done = status, onUndo = onUndo, modifier = modifier)
-        else -> HeldOpenCard(row = row, onAnswer = onAnswer, showSource = showSource, modifier = modifier)
+        is HeldStatus.Done -> {
+            HeldDoneRow(row = row, done = status, onUndo = onUndo, modifier = modifier)
+        }
+
+        else -> {
+            HeldOpenCard(
+                row = row,
+                onAnswer = onAnswer,
+                showSource = showSource,
+                outlined = outlined,
+                modifier = modifier,
+            )
+        }
     }
 }
 
@@ -63,13 +77,18 @@ private fun HeldOpenCard(
     row: HeldRow,
     onAnswer: (HeldFactAnswer) -> Unit,
     showSource: Boolean,
+    outlined: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
     val fact = row.fact
     val household = fact.scope == MemoryScope.HOUSEHOLD
-    BentoCard(modifier = modifier.fillMaxWidth()) {
+    BentoCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (outlined) Modifier.cardOutline() else Modifier),
+    ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.sm),
             verticalArrangement = Arrangement.spacedBy(HearthTheme.spacing.xs),

@@ -1,7 +1,6 @@
 package com.homelab.household.app.screens.memories
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +42,7 @@ import com.homelab.household.app.components.HearthScaffold
 import com.homelab.household.app.components.HearthTopBar
 import com.homelab.household.app.components.SkeletonBlock
 import com.homelab.household.app.components.SkeletonGroup
+import com.homelab.household.app.components.cardOutline
 import com.homelab.household.app.icons.HearthIcon
 import com.homelab.household.app.icons.HearthIconImage
 import com.homelab.household.app.resources.Res
@@ -502,7 +502,7 @@ internal fun RemovedRow(
             .fillMaxWidth()
             .clip(HearthShapes.bento)
             .background(colors.surfaceAlt)
-            .border(HearthTheme.size.hairline, colors.outlineSoft, HearthShapes.bento)
+            .cardOutline()
             .padding(HearthTheme.spacing.lg)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md),
@@ -624,7 +624,7 @@ private fun WithdrawnRow(
             .fillMaxWidth()
             .clip(HearthShapes.bento)
             .background(colors.surfaceAlt)
-            .border(HearthTheme.size.hairline, colors.outlineSoft, HearthShapes.bento)
+            .cardOutline()
             .padding(HearthTheme.spacing.lg)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md),

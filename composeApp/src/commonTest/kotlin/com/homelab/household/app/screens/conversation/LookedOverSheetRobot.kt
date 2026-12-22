@@ -27,6 +27,7 @@ import com.homelab.household.app.resources.looked_over_title
 import com.homelab.household.app.resources.looked_over_to_check
 import com.homelab.household.app.resources.memories_remove
 import com.homelab.household.app.testing.StillTheme
+import com.homelab.household.app.testing.outlinesLeftOf
 import com.homelab.household.presentation.memories.LookedOverAction
 import com.homelab.household.presentation.memories.LookedOverUiState
 import org.jetbrains.compose.resources.getString
@@ -67,6 +68,9 @@ class LookedOverSheetRobot(
     suspend fun seesRemembered(count: Int) = seesText(getString(Res.string.looked_over_remembered, count).uppercase())
 
     fun sees(words: String) = seesText(words)
+
+    /** The card holding [words] has a thin line around it, and only one. */
+    fun seesOneOutlineAround(words: String) = assertEquals(1, test.outlinesLeftOf(words), "outlines around “$words”")
 
     /** The chat is the one already open, so cards don't name it. */
     suspend fun seesNoChatNamed(title: String) {
