@@ -18,9 +18,17 @@ jobs:
     steps:
       - name: Check the labels
         env:
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        # The labels as they are now: a re-run gets the same event again, whose copy can be from
+        # before the label was added.
         run: |
-          count="$(echo "$LABELS" | jq '[.[] | select(. == "feature" or . == "fix" or . == "dependencies" or . == "chore")] | length')"
+          names="$(gh api "repos/$REPO/pulls/$PR" --jq '.labels[].name')" || {
+            echo "::error::Couldn't read the pull request's labels from GitHub. Re-run this job."
+            exit 1
+          }
+          count="$(grep -cxE 'feature|fix|dependencies|chore' <<<"$names" || true)"
           if [ "$count" -ne 1 ]; then
             echo "::error::A pull request needs exactly one of the labels feature, fix, dependencies or chore (this one has $count)."
             exit 1
