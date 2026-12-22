@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.homelab.household.app.testing.StillTheme
 import com.homelab.household.domain.model.ChatMessage
@@ -19,6 +20,7 @@ import com.homelab.household.presentation.chatsession.SecretOffer
 import com.homelab.household.presentation.chatsession.SecretPart
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * A long answer arrives faster than anyone reads it, and it arrives at the bottom.
@@ -45,12 +47,15 @@ class ConversationScrollTest {
     private fun conversation(state: ChatSessionUiState): @Composable () -> Unit = growing { state }
 
     /** The screen reading its state each recomposition, so a message can land while it is open. */
-    private fun growing(state: () -> ChatSessionUiState): @Composable () -> Unit =
+    private fun growing(
+        height: () -> Dp = { PHONE_HEIGHT },
+        state: () -> ChatSessionUiState,
+    ): @Composable () -> Unit =
         {
             StillTheme {
                 // A phone, so a long answer actually outgrows the viewport. The test window is
                 // otherwise large enough to show everything, and would prove nothing.
-                Box(modifier = Modifier.size(PHONE_WIDTH, PHONE_HEIGHT)) {
+                Box(modifier = Modifier.size(PHONE_WIDTH, height())) {
                     ConversationContent(
                         state = state(),
                         onAction = {},
@@ -237,7 +242,120 @@ class ConversationScrollTest {
             onConversationScroll { seesItStillShown(LATEST_ANSWER) }
         }
 
+    /** A chat longer than the screen, ending on a row of one line. */
+    private fun endingShort(): ChatSessionUiState {
+        val chat = stateNamed("A conversation opened again")
+        return chat.copy(messages = chat.messages + message("short", MessageRole.ASSISTANT, SHORT_ANSWER))
+    }
+
+    private fun ChatSessionUiState.asked() =
+        copy(messages = messages + message("asked", MessageRole.USER, NEW_QUESTION))
+
+    private fun ChatSessionUiState.answered(answer: String) =
+        copy(messages = messages + message("answered", MessageRole.ASSISTANT, answer))
+
+    private fun message(
+        id: String,
+        role: MessageRole,
+        content: String,
+    ) = ChatMessage(id = id, sessionId = "s-1", role = role, content = content)
+
+    @Test
+    fun `GIVEN a chat at its end with a short last row WHEN the keyboard opens and a question is sent THEN the question is in view`() =
+        runComposeUiTest(effectContext = StandardTestDispatcher()) {
+            var state by mutableStateOf(endingShort())
+            var height by mutableStateOf(PHONE_HEIGHT)
+            setContent(growing({ height }) { state })
+            onConversationScroll { seesText(SHORT_ANSWER) }
+
+            height = HEIGHT_ABOVE_KEYBOARD
+            waitForIdle()
+            state = state.asked()
+            waitForIdle()
+
+            onConversationScroll { seesItStillShown(NEW_QUESTION) }
+        }
+
+    @Test
+    fun `GIVEN a question sent with the keyboard open WHEN its answer arrives THEN the screen follows it to its last line`() =
+        runComposeUiTest(effectContext = StandardTestDispatcher()) {
+            var state by mutableStateOf(endingShort())
+            var height by mutableStateOf(PHONE_HEIGHT)
+            setContent(growing({ height }) { state })
+            onConversationScroll { seesText(SHORT_ANSWER) }
+            height = HEIGHT_ABOVE_KEYBOARD
+            waitForIdle()
+            state = state.asked()
+            waitForIdle()
+
+            state = state.answered(LONG_ANSWER)
+            waitForIdle()
+
+            onConversationScroll { seesTheLastLineOf(LONG_ANSWER) }
+        }
+
+    @Test
+    fun `GIVEN a chat scrolled back to its start WHEN the keyboard opens and a question is sent THEN it stays where it was`() =
+        runComposeUiTest(effectContext = StandardTestDispatcher()) {
+            var state by mutableStateOf(endingShort())
+            var height by mutableStateOf(PHONE_HEIGHT)
+            setContent(growing({ height }) { state })
+            onConversationScroll {
+                seesText(SHORT_ANSWER)
+                scrollsBackToTheStart()
+                waitsForText(OLDEST_QUESTION)
+            }
+
+            height = HEIGHT_ABOVE_KEYBOARD
+            waitForIdle()
+            state = state.asked()
+            waitForIdle()
+
+            onConversationScroll {
+                seesItStillShown(OLDEST_QUESTION)
+                doesNotSee(NEW_QUESTION)
+            }
+        }
+
+    @Test
+    fun `GIVEN a chat at its end WHEN the keyboard opens THEN nothing scrolls`() =
+        runComposeUiTest(effectContext = StandardTestDispatcher()) {
+            var height by mutableStateOf(PHONE_HEIGHT)
+            setContent(growing({ height }) { endingShort() })
+            onConversationScroll {
+                seesText(SHORT_ANSWER)
+                val before = scrolledTo()
+
+                height = HEIGHT_ABOVE_KEYBOARD
+                waitForIdle()
+
+                assertEquals(before, scrolledTo())
+            }
+        }
+
+    @Test
+    fun `GIVEN a secret part opened over the end of the chat WHEN a newer answer lands THEN the part stays where it was`() =
+        runComposeUiTest(effectContext = StandardTestDispatcher()) {
+            var state by mutableStateOf(turnedOff(open = false))
+            setContent(growing { state })
+            onConversationScroll { waitsForText(LATEST_ANSWER) }
+            state = turnedOff(open = true)
+            waitForIdle()
+
+            state = state.answered(LONG_ANSWER)
+            waitForIdle()
+
+            onConversationScroll {
+                seesItStillShown(FIRST_SECRET_WORDS)
+                doesNotSee(LONG_ANSWER)
+            }
+        }
+
     private companion object {
+        /** What a phone's keyboard leaves of [PHONE_HEIGHT]. */
+        val HEIGHT_ABOVE_KEYBOARD = 520.dp
+        const val SHORT_ANSWER = "Yes."
+        const val NEW_QUESTION = "And what about Sunday?"
         const val FIRST_SECRET_WORDS = "Plan the surprise for Saturday"
         val PHONE_WIDTH = 390.dp
         val PHONE_HEIGHT = 844.dp
