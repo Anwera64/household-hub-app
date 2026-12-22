@@ -17,10 +17,10 @@ import com.homelab.household.app.components.HearthTopBar
 import com.homelab.household.app.components.PrimaryButton
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.invite_code_continue
-import com.homelab.household.app.resources.invite_code_incomplete
 import com.homelab.household.app.resources.reset_code_back
 import com.homelab.household.app.resources.reset_code_detail
 import com.homelab.household.app.resources.reset_code_field
+import com.homelab.household.app.resources.reset_code_incomplete
 import com.homelab.household.app.resources.reset_code_title
 import com.homelab.household.app.theme.HearthTheme
 import com.homelab.household.app.theme.PreviewDayNight
@@ -88,7 +88,7 @@ fun ResetCodeContent(
                 )
                 if (state.incomplete) {
                     Text(
-                        stringResource(Res.string.invite_code_incomplete),
+                        stringResource(Res.string.reset_code_incomplete),
                         style = type.caption,
                         color = colors.error,
                         textAlign = TextAlign.Center,

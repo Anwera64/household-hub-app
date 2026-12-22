@@ -72,6 +72,22 @@ class ResetPinScreenTest {
         }
 
     @Test
+    fun `GIVEN a reset code with three characters WHEN Continue is tapped THEN it says a reset code is six characters`() {
+        val hub = FakeJoinHub()
+
+        runScreenTest {
+            resetCodeScreen(hub)
+
+            onResetPin {
+                typesTheResetCode("p4x")
+                tapsContinue()
+
+                seesTheCodeIsTooShort()
+            }
+        }
+    }
+
+    @Test
     fun `GIVEN a hub that lets the member in WHEN the new PIN is typed twice and set is tapped THEN the member is signed in and the token is kept`() {
         val hub = FakeJoinHub()
         hub.letsThemJoinAs(memberId = "emma", fullName = "Emma")

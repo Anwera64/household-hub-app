@@ -25,6 +25,7 @@ import com.homelab.household.app.resources.new_pin_setting
 import com.homelab.household.app.resources.new_pin_submit
 import com.homelab.household.app.resources.new_pin_title
 import com.homelab.household.app.resources.reset_code_field
+import com.homelab.household.app.resources.reset_code_incomplete
 import com.homelab.household.app.resources.reset_code_invalid
 import com.homelab.household.app.resources.reset_code_title
 import com.homelab.household.app.testing.FakeJoinHub
@@ -59,6 +60,8 @@ class ResetPinRobot(
     }
 
     suspend fun seesTheResetCodeTitle() = seesText(getString(Res.string.reset_code_title))
+
+    suspend fun seesTheCodeIsTooShort() = seesText(getString(Res.string.reset_code_incomplete))
 
     suspend fun seesTheNewPinTitle() = seesText(getString(Res.string.new_pin_title))
 
