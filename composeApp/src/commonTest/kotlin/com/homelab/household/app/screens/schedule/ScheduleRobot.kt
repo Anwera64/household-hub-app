@@ -45,6 +45,7 @@ import com.homelab.household.app.navigation.StubSession
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.app_name
 import com.homelab.household.app.resources.calendar_connect
+import com.homelab.household.app.resources.conversation_back
 import com.homelab.household.app.resources.event_details_all_day
 import com.homelab.household.app.resources.event_details_calendar
 import com.homelab.household.app.resources.event_details_day_and_time
@@ -352,6 +353,15 @@ class ScheduleRobot(
         date: EventDate,
         at: String,
     ) = seesText(askedToChange(title, date, at))
+
+    /** By the chat's own arrow, back to Schedule. */
+    suspend fun leavesTheChat() {
+        test.onNodeWithContentDescription(getString(Res.string.conversation_back)).performClick()
+    }
+
+    fun seesEventGone(title: String) {
+        test.waitUntilDoesNotExist(hasText(title), timeoutMillis = WAIT_MILLIS)
+    }
 
     private suspend fun doesNotSeeInTheDetails(label: StringResource) {
         test.onNode(inTheDetails(getString(label))).assertDoesNotExist()

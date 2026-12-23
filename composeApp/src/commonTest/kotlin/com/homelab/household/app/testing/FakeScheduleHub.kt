@@ -53,6 +53,21 @@ class FakeScheduleHub {
         events += Event(listOfNotNull(owner, alsoOf), title, day, hour, place, notes, repeat)
     }
 
+    /** As an approved change in a chat does it. [title] stays on its day. */
+    fun moves(
+        title: String,
+        toHour: Int,
+    ) {
+        val position = events.indexOfFirst { it.title == title }
+        val event = events[position]
+        events[position] =
+            Event(event.owners, title, event.day, toHour, event.place, event.notes, event.repeat)
+    }
+
+    fun removes(title: String) {
+        events.removeAll { it.title == title }
+    }
+
     /** The date [day] days from today, once the first week has been asked for. */
     fun dateOf(day: Int): EventDate =
         EventDate.fromEpochDay((today!! + day.days + 12.hours).epochSeconds / 1.days.inWholeSeconds)

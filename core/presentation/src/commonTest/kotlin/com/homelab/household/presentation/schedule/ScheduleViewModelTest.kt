@@ -20,6 +20,7 @@ import com.homelab.household.presentation.household.UnreadCalendars
 import com.homelab.household.presentation.household.UnreadPerson
 import com.homelab.household.presentation.memories.LocalEventTime
 import com.homelab.household.presentation.memories.LocalTime
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
@@ -29,6 +30,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -56,6 +58,9 @@ class ScheduleViewModelTest {
 
     private val emma = User(id = "emma", fullName = "Emma", isAdmin = true, isActive = true, avatarColor = "#3C6E4E")
     private val liam = User(id = "liam", fullName = "Liam", isAdmin = false, isActive = true, avatarColor = "#C05638")
+
+    /** What the phone's clock says. */
+    private var now = Instant.parse("2027-01-07T09:00:00Z")
 
     private val dinner = event("Dinner together", "2027-01-07T18:30:00Z", "emma", "liam", place = "Home")
     private val clinic = event("Clinic run", "2027-01-08T07:00:00Z", "liam", place = "Hospital")
@@ -114,6 +119,7 @@ class ScheduleViewModelTest {
         now: String = "2027-01-07T09:00:00Z",
         then: ScheduleViewModel.() -> Unit = {},
     ): ScheduleViewModel {
+        this@ScheduleViewModelTest.now = Instant.parse(now)
         val viewModel =
             ScheduleViewModel(
                 getHouseholdWeek = getHouseholdWeek,
@@ -123,7 +129,7 @@ class ScheduleViewModelTest {
                 deviceTimeZone = { 3_600 },
                 clock =
                     object : Clock {
-                        override fun now() = Instant.parse(now)
+                        override fun now() = this@ScheduleViewModelTest.now
                     },
             )
         advanceUntilIdle()
@@ -590,6 +596,155 @@ class ScheduleViewModelTest {
                 )
             }
             assertNull(viewModel.state.openEvent)
+        }
+
+    /** Schedule with Edit tapped on dinner, so its chat is open over it. */
+    private fun TestScope.inTheChatAboutDinner(before: ScheduleViewModel.() -> Unit = {}): ScheduleViewModel {
+        val viewModel = opened(then = before)
+        viewModel.onAction(ScheduleAction.OpenEvent("Dinner together", occurrenceStart = null))
+        viewModel.onAction(ScheduleAction.EditEvent)
+        return viewModel
+    }
+
+    private val laterDinner = dinner.copy(start = Instant.parse("2027-01-07T19:30:00Z"))
+
+    private fun ScheduleViewModel.firstTime() =
+        assertIs<ScheduleWeek.Days>(state.weeks.first())
+            .days
+            .first()
+            .rows
+            .first()
+            .time
+
+    @Test
+    fun `GIVEN an event moved in the chat Edit opened WHEN the member comes back THEN Schedule shows the new time`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } returns week(laterDinner, clinic, jury)
+
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(LocalTime(20, 30), viewModel.firstTime())
+        }
+
+    @Test
+    fun `GIVEN back from the chat Edit opened WHEN the events are read again THEN the ones shown stay until the answer`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            val before = viewModel.state
+
+            viewModel.onResumed()
+
+            assertEquals(before, viewModel.state)
+        }
+
+    @Test
+    fun `GIVEN two weeks on screen and Liam's chip WHEN the member comes back from the chat THEN both weeks are read again for Liam`() =
+        runTest(testDispatcher) {
+            val viewModel =
+                inTheChatAboutDinner {
+                    onAction(ScheduleAction.LoadNextWeek)
+                    onAction(ScheduleAction.ChooseMember("liam"))
+                }
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } returns week(clinic, jury)
+            everySuspend { getHouseholdWeek(SECOND_WEEK) } returns week(dinner.copy(start = swimming.start), swimming)
+
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(listOf("Clinic run"), viewModel.titles())
+            assertEquals(listOf("Dinner together", "Swimming"), viewModel.titles(week = 1))
+        }
+
+    @Test
+    fun `GIVEN back from the chat with the events still being read WHEN the next week arrives first THEN it isn't lost`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } calls {
+                delay(1_000)
+                week(laterDinner)
+            }
+            viewModel.onResumed()
+
+            viewModel.onAction(ScheduleAction.LoadNextWeek)
+            advanceUntilIdle()
+
+            assertEquals(listOf("Dinner together"), viewModel.titles())
+            assertEquals(listOf("Swimming"), viewModel.titles(week = 1))
+        }
+
+    @Test
+    fun `GIVEN back from the chat with the event's old details open WHEN the events arrive THEN the details show the new time`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } returns week(laterDinner)
+            viewModel.onResumed()
+
+            viewModel.onAction(ScheduleAction.OpenEvent("Dinner together", occurrenceStart = null))
+            advanceUntilIdle()
+
+            assertEquals(LocalTime(20, 30), viewModel.state.openEvent?.start?.time)
+        }
+
+    @Test
+    fun `GIVEN back from the chat with a removed event's details open WHEN the events arrive THEN the details close`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } returns week(jury)
+            viewModel.onResumed()
+
+            viewModel.onAction(ScheduleAction.OpenEvent("Dinner together", occurrenceStart = null))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.openEvent)
+        }
+
+    @Test
+    fun `GIVEN an unreachable hub WHEN the member comes back from the chat THEN it says so rather than show the old time`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } throws ServerOfflineException()
+
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(ScheduleStatus.Unreachable, viewModel.state.status)
+        }
+
+    @Test
+    fun `GIVEN no calendar that can be read any more WHEN the member comes back from the chat THEN it says so`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            everySuspend { getHouseholdWeek(FIRST_WEEK) } returns
+                week(emmaHas = 1, liamHas = 2, unreadable = threeUnread)
+
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(ScheduleStatus.NoneReadable, viewModel.state.status)
+            assertNull(viewModel.state.unread)
+        }
+
+    @Test
+    fun `GIVEN midnight passed in the chat WHEN the member comes back THEN the week starts on the new day`() =
+        runTest(testDispatcher) {
+            val viewModel = inTheChatAboutDinner()
+            now = Instant.parse("2027-01-08T09:00:00Z")
+            everySuspend { getHouseholdWeek(EventDate(2027, 1, 8)) } returns week(clinic)
+
+            viewModel.onResumed()
+            advanceUntilIdle()
+
+            assertEquals(listOf("Clinic run"), viewModel.titles())
+        }
+
+    @Test
+    fun `GIVEN no chat opened from it WHEN Schedule is shown again THEN its events aren't read again`() =
+        runTest(testDispatcher) {
+            opened { onResumed() }
+
+            verifySuspend(VerifyMode.exactly(1)) { getHouseholdWeek(FIRST_WEEK) }
         }
 
     private companion object {
