@@ -62,9 +62,12 @@ sealed interface Destination : NavKey {
      * [sessionId] is null when the hero + opens one that does not exist yet: the screen shows the
      * agent's greeting and the session is created on the first send, so a chat nobody spoke in is
      * never left behind on the hub.
+     *
+     * [firstMessage] is what a new one says by itself as it opens: Edit on an event asks for the change.
      */
     data class Conversation(
         val sessionId: String? = null,
+        val firstMessage: String? = null,
     ) : Destination
 
     /**

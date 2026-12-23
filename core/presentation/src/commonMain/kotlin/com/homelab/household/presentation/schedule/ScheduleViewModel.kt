@@ -11,12 +11,16 @@ import com.homelab.household.domain.usecase.GetCurrentUserUseCase
 import com.homelab.household.domain.usecase.GetHouseholdWeekUseCase
 import com.homelab.household.domain.usecase.ListHouseholdMembersUseCase
 import com.homelab.household.domain.util.runCatchingSafe
+import com.homelab.household.presentation.eventdetails.EventDetailsMapper
 import com.homelab.household.presentation.household.noneReadable
 import com.homelab.household.presentation.household.toPerson
 import com.homelab.household.presentation.household.unreadCalendars
 import com.homelab.household.presentation.memories.civil
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +53,13 @@ class ScheduleViewModel(
     private var answers: List<HouseholdEvents> = emptyList()
     private var today: Long = 0
     private var loading: Job? = null
+    private var readingAgain: Job? = null
+
+    /** Which event's details are open, to find it again in newer answers. */
+    private var opened: ScheduleAction.OpenEvent? = null
+
+    /** Edit opened a chat, which may have changed what is on by the time the member is back. */
+    private var leftForChat = false
 
     init {
         refresh()
@@ -60,6 +71,9 @@ class ScheduleViewModel(
             ScheduleAction.LoadNextWeek -> loadNextWeek()
             ScheduleAction.ToggleUnreadable -> _uiState.update { it.copy(namesUnread = !it.namesUnread) }
             ScheduleAction.Retry -> refresh()
+            is ScheduleAction.OpenEvent -> openEvent(action)
+            ScheduleAction.EditEvent -> editEvent()
+            ScheduleAction.CloseEvent -> closeEvent()
             ScheduleAction.ConnectCalendar -> _events.trySend(ScheduleEvent.ConnectCalendar)
             ScheduleAction.OpenProfile -> _events.trySend(ScheduleEvent.Profile)
         }
@@ -68,9 +82,9 @@ class ScheduleViewModel(
     /** From today again, dropping the weeks shown: after Try again, or once a calendar is connected. */
     fun refresh() {
         loading?.cancel()
+        readingAgain?.cancel()
         answers = emptyList()
-        val now = clock.now()
-        today = civil(now, deviceTimeZone.offsetSecondsAt(now)).epochDay
+        today = dayOnThePhone()
         _uiState.update {
             it.copy(
                 status = ScheduleStatus.Loading,
@@ -100,13 +114,57 @@ class ScheduleViewModel(
                         val status = if (firstWeek.noneReadable) ScheduleStatus.NoneReadable else ScheduleStatus.Ready
                         _uiState.update { shown(it.copy(status = status, offersToConnect = !connected)) }
                     },
+                    onFailure = { error -> _uiState.update { it.copy(status = failure(error)) } },
+                )
+            }
+    }
+
+    /** Schedule is in front of the member again. Only back from the chat Edit opened is there more to read. */
+    fun onResumed() {
+        if (!leftForChat) return
+        leftForChat = false
+        if (_uiState.value.status == ScheduleStatus.Ready && today == dayOnThePhone()) readAgain() else refresh()
+    }
+
+    /** The weeks on screen again, which stay as they are until all of them have answered. */
+    private fun readAgain() {
+        readingAgain?.cancel()
+        val firstDays = weeksOf(_uiState.value).let { weeks -> answers.indices.map(weeks::firstDayOf) }
+        readingAgain =
+            viewModelScope.launch {
+                runCatchingSafe {
+                    coroutineScope {
+                        firstDays.map { day -> async { getHouseholdWeek(EventDate.fromEpochDay(day)) } }.awaitAll()
+                    }
+                }.fold(
+                    onSuccess = { newer ->
+                        // The next week may have arrived below them meanwhile.
+                        answers = newer + answers.drop(newer.size)
+                        if (newer.first().noneReadable) {
+                            closeEvent()
+                            _uiState.update {
+                                it.copy(status = ScheduleStatus.NoneReadable, unread = null, weeks = emptyList())
+                            }
+                        } else {
+                            _uiState.update { shown(it) }
+                            opened?.let(::openEvent)
+                        }
+                    },
+                    // What was on screen may no longer be so, and nothing would say it.
                     onFailure = { error ->
-                        val status =
-                            if (error is ServerOfflineException) ScheduleStatus.Unreachable else ScheduleStatus.Failed
-                        _uiState.update { it.copy(status = status) }
+                        closeEvent()
+                        _uiState.update { it.copy(status = failure(error)) }
                     },
                 )
             }
+    }
+
+    private fun failure(error: Throwable) =
+        if (error is ServerOfflineException) ScheduleStatus.Unreachable else ScheduleStatus.Failed
+
+    private fun dayOnThePhone(): Long {
+        val now = clock.now()
+        return civil(now, deviceTimeZone.offsetSecondsAt(now)).epochDay
     }
 
     /** Not knowing whether one is connected is no reason to offer it, nor to keep the week back. */
@@ -116,6 +174,30 @@ class ScheduleViewModel(
 
     private fun choose(memberId: String?) =
         _uiState.update { state -> shown(state.copy(chosen = state.people.firstOrNull { it.id == memberId })) }
+
+    /** The details of the event [tapped], or none if it is no longer there. */
+    private fun openEvent(tapped: ScheduleAction.OpenEvent) {
+        val event =
+            answers
+                .flatMap { it.events }
+                .firstOrNull { it.id == tapped.id && it.occurrenceStart == tapped.occurrenceStart }
+                ?: return closeEvent()
+        opened = tapped
+        _uiState.update { it.copy(openEvent = EventDetailsMapper(it.people, deviceTimeZone).toDetails(event)) }
+    }
+
+    private fun closeEvent() {
+        opened = null
+        _uiState.update { it.copy(openEvent = null) }
+    }
+
+    /** The details close first, so Back from the chat finds Schedule without them. */
+    private fun editEvent() {
+        val event = _uiState.value.openEvent ?: return
+        closeEvent()
+        leftForChat = true
+        _events.trySend(ScheduleEvent.EditInChat(title = event.title, start = event.start))
+    }
 
     private fun loadNextWeek() {
         val state = _uiState.value

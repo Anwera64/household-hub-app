@@ -120,6 +120,8 @@ internal class ScheduleWeeks(
         // In the chips' order, whichever order the hub lists them in.
         val owners = people.filter { person -> event.owners.any { it.memberId == person.id } }
         return ScheduleRow(
+            id = event.id,
+            occurrenceStart = event.occurrenceStart,
             title = event.title,
             time =
                 when {

@@ -7,6 +7,7 @@ import com.homelab.household.app.components.HearthChip
 import com.homelab.household.app.icons.HearthIcon
 import com.homelab.household.app.resources.Res
 import com.homelab.household.app.resources.memories_until
+import com.homelab.household.app.util.SHORT_MONTHS
 import com.homelab.household.presentation.memories.LocalDay
 import org.jetbrains.compose.resources.stringResource
 

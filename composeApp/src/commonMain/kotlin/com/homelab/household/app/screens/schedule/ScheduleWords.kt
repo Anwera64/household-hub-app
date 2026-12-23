@@ -17,11 +17,11 @@ import com.homelab.household.app.resources.schedule_quiet_member
 import com.homelab.household.app.resources.schedule_quiet_member_from_today
 import com.homelab.household.app.resources.schedule_quiet_you
 import com.homelab.household.app.resources.schedule_quiet_you_from_today
-import com.homelab.household.app.screens.memories.MONTHS
-import com.homelab.household.app.screens.memories.SHORT_MONTHS
-import com.homelab.household.app.screens.memories.SHORT_WEEKDAYS
-import com.homelab.household.app.screens.memories.WEEKDAYS
-import com.homelab.household.app.screens.memories.clockWords
+import com.homelab.household.app.util.MONTHS
+import com.homelab.household.app.util.SHORT_MONTHS
+import com.homelab.household.app.util.SHORT_WEEKDAYS
+import com.homelab.household.app.util.WEEKDAYS
+import com.homelab.household.app.util.clockWords
 import com.homelab.household.presentation.schedule.QuietFor
 import com.homelab.household.presentation.schedule.ScheduleDate
 import com.homelab.household.presentation.schedule.ScheduleRow

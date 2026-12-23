@@ -173,11 +173,13 @@ class StubScreens : AppScreens {
     override fun Schedule(
         onProfile: () -> Unit,
         onConnectCalendar: () -> Unit,
+        onEditEvent: (firstMessage: String) -> Unit,
         tabs: @Composable () -> Unit,
     ) {
         Column {
             Text(SCHEDULE)
             Text(CONNECT_FROM_SCHEDULE, modifier = Modifier.clickable { onConnectCalendar() })
+            Text(EDIT_FROM_SCHEDULE, modifier = Modifier.clickable { onEditEvent(EDIT_MESSAGE) })
             tabs()
         }
     }
@@ -226,6 +228,7 @@ class StubScreens : AppScreens {
     @Composable
     override fun Conversation(
         sessionId: String?,
+        firstMessage: String?,
         onBack: () -> Unit,
         onConnectCalendar: () -> Unit,
         onAllMemories: () -> Unit,
@@ -239,6 +242,7 @@ class StubScreens : AppScreens {
             Text(UNLOCK_SECRET_PART, modifier = Modifier.clickable { onUnlockSecretChats(false) })
             Text(SEND_WHILE_LOCKED, modifier = Modifier.clickable { onUnlockSecretChats(true) })
             Text(if (sessionId == null) NEW_CONVERSATION else conversationOf(sessionId))
+            firstMessage?.let { Text(it) }
             Text(RECONNECT_CALENDAR, modifier = Modifier.clickable { onConnectCalendar() })
             Text(GO_TO_ALL_MEMORIES, modifier = Modifier.clickable { onAllMemories() })
             Text(BACK, modifier = Modifier.clickable { onBack() })
@@ -430,6 +434,8 @@ class StubScreens : AppScreens {
         const val HOME = "home screen"
         const val SCHEDULE = "schedule screen"
         const val CONNECT_FROM_SCHEDULE = "connect a calendar from schedule"
+        const val EDIT_FROM_SCHEDULE = "edit an event from schedule"
+        const val EDIT_MESSAGE = "I want to change dinner"
         const val MY_SPACE = "my space screen"
         const val CHATS = "chats screen"
         const val NEW_CONVERSATION = "new conversation screen"

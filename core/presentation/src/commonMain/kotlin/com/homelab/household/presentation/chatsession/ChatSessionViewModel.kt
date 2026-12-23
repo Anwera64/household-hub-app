@@ -252,15 +252,21 @@ class ChatSessionViewModel(
      * Only the first call opens anything. This ViewModel lives as long as its screen's place in
      * the back stack, so a later call is the screen coming back from one it opened (connecting a
      * calendar): starting over then would throw away a new chat mid-conversation.
+     *
+     * A new chat can come with its [firstMessage], from Edit on an event: it waits in the message box
+     * and goes, once, as soon as the agent is chosen.
      */
-    fun open(sessionId: String?) {
+    fun open(
+        sessionId: String?,
+        firstMessage: String? = null,
+    ) {
         if (opened) return
         opened = true
         if (sessionId != null) {
             openedSessionId = sessionId
             loadSession(sessionId)
         } else {
-            startNewChat()
+            startNewChat(firstMessage)
         }
     }
 
@@ -274,7 +280,8 @@ class ChatSessionViewModel(
         loadSession(session.id)
     }
 
-    private fun startNewChat() {
+    private fun startNewChat(firstMessage: String?) {
+        if (firstMessage != null) _uiState.update { it.copy(composerText = firstMessage) }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, problem = null) }
             // A list that cannot be had is not a chat that cannot start: the Coordinator is fetched
@@ -298,6 +305,8 @@ class ChatSessionViewModel(
                         agentsProblem = listing.exceptionOrNull()?.toAgentsProblem(),
                     ).choosing(agent)
             }
+            // Gone from the box is already sent, and other words in it are the member's to send.
+            if (firstMessage != null && _uiState.value.composerText == firstMessage) sendMessage(firstMessage)
         }
     }
 

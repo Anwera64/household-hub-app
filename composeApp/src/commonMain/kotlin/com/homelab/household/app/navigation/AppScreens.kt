@@ -99,6 +99,7 @@ interface AppScreens {
     @Composable fun Schedule(
         onProfile: () -> Unit,
         onConnectCalendar: () -> Unit,
+        onEditEvent: (firstMessage: String) -> Unit,
         tabs: @Composable () -> Unit,
     )
 
@@ -122,6 +123,7 @@ interface AppScreens {
 
     @Composable fun Conversation(
         sessionId: String?,
+        firstMessage: String?,
         onBack: () -> Unit,
         onConnectCalendar: () -> Unit,
         onAllMemories: () -> Unit,
@@ -293,9 +295,15 @@ object RealAppScreens : AppScreens {
     override fun Schedule(
         onProfile: () -> Unit,
         onConnectCalendar: () -> Unit,
+        onEditEvent: (firstMessage: String) -> Unit,
         tabs: @Composable () -> Unit,
     ) {
-        ScheduleScreen(onProfile = onProfile, onConnectCalendar = onConnectCalendar, tabs = tabs)
+        ScheduleScreen(
+            onProfile = onProfile,
+            onConnectCalendar = onConnectCalendar,
+            onEditEvent = onEditEvent,
+            tabs = tabs,
+        )
     }
 
     @Composable
@@ -328,6 +336,7 @@ object RealAppScreens : AppScreens {
     @Composable
     override fun Conversation(
         sessionId: String?,
+        firstMessage: String?,
         onBack: () -> Unit,
         onConnectCalendar: () -> Unit,
         onAllMemories: () -> Unit,
@@ -335,6 +344,7 @@ object RealAppScreens : AppScreens {
     ) {
         ConversationScreen(
             sessionId = sessionId,
+            firstMessage = firstMessage,
             onBack = onBack,
             onConnectCalendar = onConnectCalendar,
             onAllMemories = onAllMemories,

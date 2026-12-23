@@ -321,6 +321,136 @@ class ScheduleScreenTest {
         assertEquals(1, outside.profilesOpened)
     }
 
+    @Test
+    fun `GIVEN Schedule WHEN an event is tapped THEN its details show with its notes`() {
+        hub.hasOn(
+            EMMA,
+            "Dinner together",
+            day = 1,
+            hour = 19,
+            place = "Can Pere",
+            alsoOf = LIAM,
+            notes = "Liam brings the bread.",
+            weekly = true,
+        )
+
+        runScreenTest {
+            scheduleScreen(hub)
+
+            onSchedule {
+                opensEvent("Dinner together")
+                seesWhen(hub.dateOf(day = 1), from = "19:00", to = "20:00")
+                seesItRepeatsWeekly(hub.dateOf(day = 1))
+                seesWhere("Can Pere")
+                seesWhose("Emma and Liam")
+                seesCalendar("Home")
+                seesNotes("Liam brings the bread.")
+                canEdit()
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN an event without notes WHEN it is tapped THEN no notes show`() {
+        hub.hasOn(EMMA, "Studio jury", day = 0, hour = null)
+
+        runScreenTest {
+            scheduleScreen(hub)
+
+            onSchedule {
+                opensEvent("Studio jury")
+                seesItIsAllDay(hub.dateOf(day = 0))
+                doesNotSeeItRepeats()
+                doesNotSeeNotes()
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN a long note WHEN the event is tapped THEN the sheet fits the screen and the note can be scrolled`() {
+        hub.hasOn(EMMA, "Studio jury", day = 0, notes = (1..80).joinToString("\n") { "Board $it" })
+
+        runScreenTest {
+            scheduleScreen(hub)
+
+            onSchedule {
+                opensEvent("Studio jury")
+                seesTheDetailsFitTheScreen()
+                seesTheNoteGoesOn()
+                scrollsTheNoteToItsEnd()
+                canEdit()
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN an event's details open WHEN they are closed THEN Schedule shows without them`() {
+        hub.hasOn(EMMA, "Studio jury", day = 0)
+
+        runScreenTest {
+            scheduleScreen(hub)
+
+            onSchedule {
+                opensEvent("Studio jury")
+                closesDetails()
+                seesEvent("Studio jury")
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN an event you can change WHEN Edit is tapped THEN a chat opens with a message naming the event and its date`() {
+        hub.hasOn(EMMA, "Dinner together", day = 1, hour = 19)
+        val outside = ScheduleSurroundings()
+
+        runScreenTest {
+            scheduleScreen(hub, outside)
+
+            onSchedule {
+                opensEvent("Dinner together")
+                editsEvent()
+                seesDetailsClosed()
+            }
+
+            assertEquals(
+                listOf(askedToChange("Dinner together", hub.dateOf(day = 1), at = "19:00")),
+                outside.editsAsked,
+            )
+        }
+    }
+
+    @Test
+    fun `GIVEN an all-day event WHEN Edit is tapped THEN the message names the date without a time`() {
+        hub.hasOn(EMMA, "Marta stays over", day = 1, hour = null)
+        val outside = ScheduleSurroundings()
+
+        runScreenTest {
+            scheduleScreen(hub, outside)
+
+            onSchedule {
+                opensEvent("Marta stays over")
+                editsEvent()
+                seesDetailsClosed()
+            }
+
+            assertEquals(listOf(askedToChange("Marta stays over", hub.dateOf(day = 1), at = null)), outside.editsAsked)
+        }
+    }
+
+    @Test
+    fun `GIVEN an event only on Liam's calendar WHEN it is tapped THEN there is no Edit and it says why`() {
+        hub.hasOn(LIAM, "Clinic run", day = 0)
+
+        runScreenTest {
+            scheduleScreen(hub)
+
+            onSchedule {
+                opensEvent("Clinic run")
+                cannotEditSinceOnly("Liam")
+            }
+        }
+    }
+
     private companion object {
         /** Where the quiet week is among the canvas's frames. */
         const val QUIET = 3

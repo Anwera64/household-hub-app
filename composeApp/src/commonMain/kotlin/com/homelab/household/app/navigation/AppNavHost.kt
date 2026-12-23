@@ -126,6 +126,8 @@ fun AppNavHost(
                     screens.Schedule(
                         onProfile = { backStack.add(Destination.Profile) },
                         onConnectCalendar = { backStack.add(Destination.CalendarPicker) },
+                        // Edit on an event: a new chat that asks for the change, over Schedule.
+                        onEditEvent = { message -> backStack.add(Destination.Conversation(firstMessage = message)) },
                         tabs = { backStack.Tabs(NavTab.Schedule) },
                     )
                 }
@@ -160,6 +162,7 @@ fun AppNavHost(
                 entry<Destination.Conversation> { destination ->
                     screens.Conversation(
                         sessionId = destination.sessionId,
+                        firstMessage = destination.firstMessage,
                         onBack = { backStack.removeLastOrNull() },
                         // A failed calendar step's fix: connecting lands back here, to ask again.
                         onConnectCalendar = { backStack.add(Destination.CalendarPicker) },

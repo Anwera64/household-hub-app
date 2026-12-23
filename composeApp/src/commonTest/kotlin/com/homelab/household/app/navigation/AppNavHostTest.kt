@@ -648,6 +648,113 @@ class AppNavHostTest {
         }
 
     @Test
+    fun `GIVEN Schedule WHEN Edit is tapped on an event and then Back THEN a new chat opens with the message and Schedule is back`() =
+        runComposeUiTest {
+            onAppNavHost {
+                backStack[0] = Destination.Schedule
+                appNavHost(StubScreens(), backStack, session)
+
+                tapsEditOnSchedule()
+                seesANewConversation()
+                seesTheEditMessage()
+                tapsBack()
+
+                seesSchedule()
+                assertEquals(listOf(Destination.Schedule), backStack.toList())
+            }
+        }
+
+    @Test
+    fun `GIVEN a hub with no agent to talk to WHEN Edit is tapped on an event THEN the chat keeps the words in its message box`() {
+        val hub = FakeScheduleHub()
+        hub.hasOn(EMMA, "Studio jury", day = 0)
+
+        runScreenTest {
+            scheduleInTheApp(hub, backStack, session)
+
+            onAppNavHost { tapsTheScheduleTab() }
+            onSchedule {
+                opensEvent("Studio jury")
+                editsEvent()
+                seesAskedToChange("Studio jury", hub.dateOf(day = 0), at = "18:00")
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN an event moved in the chat Edit opened WHEN the chat's arrow is tapped THEN Schedule and its details show the new time`() {
+        val hub = FakeScheduleHub()
+        hub.hasOn(EMMA, "Studio jury", day = 0, hour = 19)
+
+        runScreenTest {
+            scheduleInTheApp(hub, backStack, session)
+
+            onAppNavHost { tapsTheScheduleTab() }
+            onSchedule {
+                opensEvent("Studio jury")
+                editsEvent()
+                seesAskedToChange("Studio jury", hub.dateOf(day = 0), at = "19:00")
+                hub.moves("Studio jury", toHour = 20)
+                leavesTheChat()
+                seesTime("20:00")
+                opensEvent("Studio jury")
+                seesWhen(hub.dateOf(day = 0), from = "20:00", to = "21:00")
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN an event removed in the chat Edit opened WHEN the phone's Back is used THEN Schedule no longer shows it`() {
+        val hub = FakeScheduleHub()
+        hub.hasOn(EMMA, "Studio jury", day = 0)
+        hub.hasOn(EMMA, "Dinner together", day = 0)
+
+        runScreenTest {
+            scheduleInTheApp(hub, backStack, session)
+
+            onAppNavHost { tapsTheScheduleTab() }
+            onSchedule {
+                opensEvent("Studio jury")
+                editsEvent()
+                seesAskedToChange("Studio jury", hub.dateOf(day = 0), at = "18:00")
+                hub.removes("Studio jury")
+                // What the host does on the phone's Back.
+                runOnIdle { backStack.removeLastOrNull() }
+                seesEvent("Dinner together")
+                seesEventGone("Studio jury")
+            }
+        }
+    }
+
+    @Test
+    fun `GIVEN Schedule scrolled into the next week WHEN the chat Edit opened is left THEN it is still there with the new time`() {
+        val hub = FakeScheduleHub()
+        (0..6).forEach { day ->
+            hub.hasOn(EMMA, "Breakfast $day", day = day, hour = 8)
+            hub.hasOn(EMMA, "Supper $day", day = day, hour = 21)
+        }
+        hub.hasOn(EMMA, "Swimming", day = 9, hour = 19)
+
+        runScreenTest {
+            scheduleInTheApp(hub, backStack, session)
+
+            onAppNavHost { tapsTheScheduleTab() }
+            onSchedule {
+                seesEvent("Breakfast 0")
+                scrollsTo("Supper 6")
+                waitsForEvent("Swimming")
+                opensEvent("Swimming")
+                editsEvent()
+                seesAskedToChange("Swimming", hub.dateOf(day = 9), at = "19:00")
+                hub.moves("Swimming", toHour = 20)
+                leavesTheChat()
+                seesTime("20:00")
+                seesEvent("Swimming")
+            }
+        }
+    }
+
+    @Test
     fun `GIVEN home WHEN the raised plus is tapped THEN a new conversation opens over home`() =
         runComposeUiTest {
             onAppNavHost {

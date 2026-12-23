@@ -1,6 +1,7 @@
 package com.homelab.household.app.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import com.homelab.household.app.theme.HearthShapes
 import com.homelab.household.app.theme.HearthTheme
@@ -23,7 +25,7 @@ import com.homelab.household.app.util.hexColor
 
 /**
  * One event on a day's card (canvas: AgendaRow): when it is, what it is and where. The bar between
- * them is split evenly between the [colours] of the members it belongs to.
+ * them is split evenly between the [colours] of the members it belongs to. [onClick] opens the event.
  */
 @Composable
 fun AgendaRow(
@@ -32,12 +34,14 @@ fun AgendaRow(
     place: String,
     colours: List<String>,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val colors = HearthTheme.colors
     val type = HearthTheme.typography
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
             .height(IntrinsicSize.Min)
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(HearthTheme.spacing.md),

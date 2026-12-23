@@ -33,12 +33,15 @@ import org.koin.compose.viewmodel.koinViewModel
  * shows that, each secret part folded into a band. The PIN pad is never drawn here: Unlock, or a
  * send in a chat the phone holds no unlock for (or the hub refused as locked), asks
  * [onUnlockSecretChats] for the secret chats pad over the chat, with `thenSend` for the send.
+ *
+ * A new chat opened with a [firstMessage] sends it by itself, once.
  */
 @Composable
 fun ConversationScreen(
     sessionId: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    firstMessage: String? = null,
     onConnectCalendar: () -> Unit = {},
     onAllMemories: () -> Unit = {},
     onUnlockSecretChats: (thenSend: Boolean) -> Unit = {},
@@ -48,7 +51,7 @@ fun ConversationScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile by profileViewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(sessionId) { viewModel.open(sessionId) }
+    LaunchedEffect(sessionId) { viewModel.open(sessionId, firstMessage) }
     // Back from the memory page: answers made there change the quiet line.
     LaunchedEffect(viewModel) { viewModel.onShown() }
     // Back from connecting a calendar from a fix card: the hub has marked those steps fixed.
